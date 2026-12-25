@@ -26,6 +26,7 @@ func main() {
 	port := flag.Int("port", 9977, "TCP port on the Tailscale address")
 	loopback := flag.Bool("loopback", false, "listen on 127.0.0.1 instead, for development")
 	showVersion := flag.Bool("version", false, "print the version and exit")
+	pair := flag.Bool("pair", false, "print a QR code that adds this machine to the app; it contains the token")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
@@ -35,6 +36,19 @@ func main() {
 	token, err := loadToken(*tokenFile)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if *pair {
+		ip, err := tailscaleIP()
+		if err != nil {
+			log.Fatal(err)
+		}
+		host, _ := os.Hostname()
+		name, _, _ := strings.Cut(host, ".")
+		if err := printQR(os.Stdout, pairLink(name, ip, *port, token)); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("Scan this in Fleet to add %s. Anyone who sees it can read this machine's metrics from your tailnet.\n", name)
+		return
 	}
 	col, err := NewCollector()
 	if err != nil {
