@@ -35,6 +35,7 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    NavigationLink(value: SettingsRoute.paste) { Label("Paste setup code", systemImage: "doc.on.clipboard") }
                     NavigationLink(value: SettingsRoute.scan) { Label("Scan setup code", systemImage: "qrcode.viewfinder") }
                     NavigationLink(value: SettingsRoute.add) { Label("Add by hand", systemImage: "plus") }
                 }
@@ -46,6 +47,7 @@ struct SettingsView: View {
                 case .add: MachineForm(machine: nil)
                 case .edit(let id): MachineForm(machine: model.state(id)?.machine)
                 case .scan: ScanView()
+                case .paste: PasteView()
                 }
             }
             .toolbar {
@@ -69,6 +71,7 @@ struct MachineForm: View {
     @State private var token: String
     @State private var revealsToken = false
     @State private var asksToDelete = false
+    @State private var saveFailed = false
     @State private var test = TestState.idle
     @State private var testTask: Task<Void, Never>?
 
@@ -164,8 +167,7 @@ struct MachineForm: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
-                    if let draft { model.put(draft) }
-                    dismiss()
+                    if let draft, model.put(draft) { dismiss() } else { saveFailed = true }
                 }
                 .disabled(draft == nil)
             }
@@ -177,6 +179,11 @@ struct MachineForm: View {
             }
         } message: {
             Text("Its address and token are removed from this iPhone.")
+        }
+        .alert("Not saved", isPresented: $saveFailed) {
+            Button("OK") {}
+        } message: {
+            Text("The change could not be saved to the Keychain.")
         }
         .onChange(of: [address, token]) { stopTest() }
         .onChange(of: scenePhase) { _, phase in
@@ -239,7 +246,7 @@ struct LinkConfirmView: View {
                     }
                     LabeledContent("Token", value: "included")
                 } footer: {
-                    if let existing = model.existing(for: link) {
+                    if let existing = model.existing(at: link.address) {
                         Text("This address is already saved as \(existing.name). Its name and token will be replaced.")
                             .foregroundStyle(Theme.caution)
                     } else {
@@ -247,10 +254,10 @@ struct LinkConfirmView: View {
                     }
                 }
                 Section {
-                    Button(model.existing(for: link) == nil ? "Add machine" : "Replace machine") { model.accept(link) }
+                    Button(model.existing(at: link.address) == nil ? "Add machine" : "Replace machine") { model.accept(link) }
                 }
             }
-            .navigationTitle(model.existing(for: link) == nil ? "Add this machine?" : "Replace this machine?")
+            .navigationTitle(model.existing(at: link.address) == nil ? "Add this machine?" : "Replace this machine?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.sheet = nil } }

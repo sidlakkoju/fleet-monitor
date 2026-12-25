@@ -32,14 +32,14 @@ struct ScanView: View {
                 ContentUnavailableView {
                     Label("Camera is off", systemImage: "camera")
                 } description: {
-                    Text("Allow the camera for Fleety in iOS Settings, or add the machine by hand.")
+                    Text("Allow the camera for Fleety in iOS Settings, or paste the setup code.")
                 } actions: {
                     Button("Open iOS Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
                 }
             case .noCamera:
-                ContentUnavailableView("No camera", systemImage: "camera", description: Text("Open the setup link on this device, or add the machine by hand."))
+                ContentUnavailableView("No camera", systemImage: "camera", description: Text("Paste the setup code, or add the machine by hand."))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -56,7 +56,7 @@ struct ScanView: View {
 
     private func read(_ code: String) {
         do {
-            model.sheet = .link(try MachineLink(code))
+            try model.open(text: code)
         } catch {
             problem = error.text
         }

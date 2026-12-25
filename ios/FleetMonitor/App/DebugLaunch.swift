@@ -43,6 +43,7 @@ struct DebugLaunch {
         case "detail": if let machine { model.path = [machine.id] }
         case "settings": model.sheet = .settings(nil)
         case "add": model.sheet = .settings(.add)
+        case "paste": model.sheet = .settings(.paste)
         case "scan": model.sheet = .settings(.scan)
         case "edit": if let machine { model.sheet = .settings(.edit(machine.id)) }
         case "link": if let url = URL(string: target) { model.open(url) }

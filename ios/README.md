@@ -20,9 +20,18 @@ open FleetMonitor.xcodeproj
 
 Agents speak plain HTTP inside the tailnet, where WireGuard encrypts it. App Transport Security stays on, with two exceptions in `project.yml`: `100.64.0.0/10` and `ts.net` with its subdomains. Address ranges work there from iOS 17. Single-label MagicDNS names and loopback need no exception. `TransportSecurityTests` checks that these are allowed and that other addresses are blocked. The app also refuses to save an address outside this set, and never follows redirects, so a token goes only to the machine it belongs to.
 
-## Setup links
+## Pairing
 
-`fleetmonitor://add?name=..&host=..&port=..&token=..`, opened or scanned as a QR code. `name` and `port` are optional. The app always asks before it saves.
+`fleet-agent -pair-code` prints a setup code, `fleety://pair?host=..&port=..&code=..&name=..`, and `fleet-agent -pair` shows the same as a QR code. It works once, for 10 minutes, and holds no token. Pasting, scanning and tapping it all go the same way:
+
+1. `Model/PairingLink.swift` finds the link in the text and checks it. Pasted text may be a whole chat message: quotes, brackets and line breaks inside the link are fine, but two different links are refused. The host must be a tailnet address.
+2. A sheet shows the name and the address. Nothing is sent before the tap.
+3. `Net/PairingClient.swift` sends one `POST /v1/pair`, with no token, no redirects, an 8 second limit and at most 16 KB of reply. It never repeats the request by itself, because the first one may have used up the code.
+4. The token goes to the Keychain. A machine already saved at the same address gets the new token and keeps its name.
+
+`Store/Pairing.swift` holds the state of one try. Closing the sheet cancels it, and nothing is saved afterwards. The code is never stored or logged, and the clipboard is read only through the system Paste button.
+
+Links of the form `fleetmonitor://add?name=..&host=..&port=..&token=..` still work.
 
 ## Trying it without an agent
 
@@ -30,14 +39,14 @@ Agents speak plain HTTP inside the tailnet, where WireGuard encrypts it. App Tra
 node tools/mock-agent.mjs
 ```
 
-It serves a Linux-like machine on 127.0.0.1:19977 and a Mac-like one on 19978, and logs every request, stream and close. The token is `MOCK_TOKEN`, or the placeholder at the top of the script. To make a machine fail, call `http://127.0.0.1:19970/?machine=linux|mac&mode=up|down|error|garbage|hang`.
+It serves a Linux-like machine on 127.0.0.1:19977 and a Mac-like one on 19978, and logs every request, stream and close. The token is `MOCK_TOKEN`, or the placeholder at the top of the script. `POST /v1/pair` accepts any code that starts with `mock`, once per machine. The codes `expired`, `used`, `slow`, `old`, `broken`, `redirect`, `huge`, `drop` and `hang` fail in that way, and any other code is wrong. To make a machine fail, call `http://127.0.0.1:19970/?machine=linux|mac&mode=up|down|error|garbage|hang`.
 
 Debug builds read these, as environment variables or launch arguments (`-NAME value`). Release builds do not contain them.
 
 | Name | Value |
 |---|---|
 | `FLEET_DEBUG_MACHINES` | JSON, `[{"name":"mac","host":"127.0.0.1","port":19978,"token":".."}]`. Held in memory; the Keychain is not touched. |
-| `FLEET_DEBUG_ROUTE` | `overview`, `detail:<name>`, `settings`, `add`, `scan`, `edit:<name>` or `link:<url>` |
+| `FLEET_DEBUG_ROUTE` | `overview`, `detail:<name>`, `settings`, `add`, `paste`, `scan`, `edit:<name>` or `link:<url>` |
 | `FLEET_DEBUG_SECTION` | On a machine's screen, scroll to `CPU`, `GPU`, `Memory`, `Disk`, `Network`, `Sensors`, `Battery` or `Processes` |
 
 `tools/make-icon.swift <output.png>` draws the app icon.

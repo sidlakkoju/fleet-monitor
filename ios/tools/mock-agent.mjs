@@ -141,9 +141,19 @@ function readFrames(buffer, onFrame) {
   return buffer
 }
 
+const pairFailures = {
+  expired: [410, { error: 'expired' }],
+  used: [410, { error: 'used' }],
+  slow: [429, { error: 'slow_down' }, { 'retry-after': '20' }],
+  old: [401, 'unauthorized\n'],
+  broken: [500, { error: 'failed' }],
+  redirect: [307, '', { location: 'http://127.0.0.1:1/' }],
+  huge: [200, 'x'.repeat(5_000_000)],
+}
+
 class Machine {
   constructor(name, port, build) {
-    Object.assign(this, { name, port, build, mode: 'up', streams: new Set(), snapshots: 0, streamSamples: 0, sockets: new Set() })
+    Object.assign(this, { name, port, build, mode: 'up', streams: new Set(), snapshots: 0, streamSamples: 0, pairs: 0, spent: new Set(), sockets: new Set() })
     this.server = http.createServer((req, res) => this.request(req, res))
     this.server.on('upgrade', (req, socket) => this.upgrade(req, socket))
     this.server.on('connection', socket => {
@@ -174,10 +184,11 @@ class Machine {
 
   request(req, res) {
     const url = new URL(req.url, 'http://mock')
-    const reply = (code, body) => {
-      res.writeHead(code, { 'content-type': typeof body === 'string' ? 'text/plain' : 'application/json', 'cache-control': 'no-store' })
+    const reply = (code, body, headers = {}) => {
+      res.writeHead(code, { 'content-type': typeof body === 'string' ? 'text/plain' : 'application/json', 'cache-control': 'no-store', ...headers })
       res.end(typeof body === 'string' ? body : JSON.stringify(body))
     }
+    if (url.pathname === '/v1/pair' && req.method === 'POST') return this.pair(req, reply)
     if (!this.allowed(req)) {
       log(this.name, `401 ${url.pathname}`)
       return reply(401, 'unauthorized\n')
@@ -190,6 +201,26 @@ class Machine {
     if (this.mode === 'garbage') return reply(200, 'hello')
     if (this.mode === 'hang') return
     setTimeout(() => reply(200, this.build(false)), 60)
+  }
+
+  pair(req, reply) {
+    let text = ''
+    req.on('data', chunk => { text += chunk })
+    req.on('end', () => {
+      let code = ''
+      try { code = JSON.parse(text).code } catch {}
+      this.pairs++
+      const answer = result => log(this.name, `pair #${this.pairs} ${result}${req.headers.authorization ? ' WITH AUTHORIZATION HEADER' : ''}`)
+      if (req.headers['content-type'] !== 'application/json') return answer('415'), reply(415, { error: 'bad_request' })
+      if (code === 'drop') return answer('dropped'), req.socket.destroy()
+      if (code === 'hang') return answer('left hanging')
+      if (pairFailures[code]) return answer(pairFailures[code][0]), reply(...pairFailures[code])
+      if (!code.startsWith('mock')) return answer('403'), reply(403, { error: 'wrong' })
+      if (this.spent.has(code)) return answer('410'), reply(410, { error: 'used' })
+      this.spent.add(code)
+      answer('200')
+      setTimeout(() => reply(200, { v: 1, name: this.build(false).host.name, token: TOKEN }), 400)
+    })
   }
 
   upgrade(req, socket) {

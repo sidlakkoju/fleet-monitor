@@ -44,6 +44,7 @@ struct RootView: View {
             switch sheet {
             case .settings(let route): SettingsView(start: route)
             case .link(let link): LinkConfirmView(link: link)
+            case .pair(let pairing): PairConfirmView(pairing: pairing)
             case .badLink(let text): BadLinkView(text: text)
             }
         }

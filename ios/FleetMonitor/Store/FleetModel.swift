@@ -65,19 +65,21 @@ final class MachineState: Identifiable {
 }
 
 enum SettingsRoute: Hashable {
-    case add, scan
+    case add, scan, paste
     case edit(Machine.ID)
 }
 
-enum FleetSheet: Equatable, Identifiable {
+enum FleetSheet: Identifiable {
     case settings(SettingsRoute?)
     case link(MachineLink)
+    case pair(Pairing)
     case badLink(String)
 
     var id: String {
         switch self {
         case .settings: "settings"
         case .link(let link): "link \(link.address.fullText) \(link.name)"
+        case .pair(let pairing): "pair \(pairing.id)"
         case .badLink: "bad link"
         }
     }
@@ -93,7 +95,10 @@ final class FleetModel: ActivityDriver {
         didSet { sync() }
     }
     var sheet: FleetSheet? {
-        didSet { sync() }
+        didSet {
+            if case .pair(let pairing) = oldValue, sheet?.id != oldValue?.id { pairing.cancel() }
+            sync()
+        }
     }
     var sceneIsActive = false {
         didSet {
@@ -109,8 +114,11 @@ final class FleetModel: ActivityDriver {
     @ObservationIgnored private var pollers: [SnapshotPoller] = []
     @ObservationIgnored private var stream: LiveStream?
 
-    init(vault: MachineVault) {
+    @ObservationIgnored private let exchange: Pairing.Exchange
+
+    init(vault: MachineVault, exchange: @escaping Pairing.Exchange = PairingClient.exchange) {
         self.vault = vault
+        self.exchange = exchange
         load()
     }
 
@@ -151,8 +159,18 @@ final class FleetModel: ActivityDriver {
         }
     }
 
-    func put(_ machine: Machine) {
-        guard isLoaded else { return }
+    @discardableResult
+    func put(_ machine: Machine) -> Bool {
+        guard isLoaded else { return false }
+        var list = machines.map(\.machine)
+        if let index = list.firstIndex(where: { $0.id == machine.id }) { list[index] = machine } else { list.append(machine) }
+        do {
+            try vault.save(list)
+            vaultNotice = nil
+        } catch {
+            vaultNotice = "The change could not be saved to the Keychain."
+            return false
+        }
         if let state = state(machine.id) {
             let moved = state.machine.address != machine.address || state.machine.token != machine.token
             state.machine = machine
@@ -160,8 +178,8 @@ final class FleetModel: ActivityDriver {
         } else {
             machines.append(MachineState(machine: machine))
         }
-        save()
         activity.restart()
+        return true
     }
 
     func delete(at offsets: IndexSet) {
@@ -184,19 +202,47 @@ final class FleetModel: ActivityDriver {
     }
 
     func open(_ url: URL) {
+        if case .pair(let pairing) = sheet, pairing.phase == .working { return }
         do {
-            sheet = .link(try MachineLink(url.absoluteString))
+            try open(text: url.absoluteString)
         } catch {
             sheet = .badLink(error.text)
         }
     }
 
-    func existing(for link: MachineLink) -> Machine? {
-        machines.first { $0.machine.address == link.address }?.machine
+    func open(text: String) throws(SetupLink.Problem) {
+        switch try SetupLink(in: text) {
+        case .add(let link): sheet = .link(link)
+        case .pair(let link):
+            sheet = .pair(Pairing(link: link, exchange: exchange, isReady: { [weak self] in self?.isReady() ?? false },
+                                  save: { [weak self] in self?.finish(link, with: $0) ?? false }))
+        }
+    }
+
+    private func isReady() -> Bool {
+        if !isLoaded { load() }
+        return isLoaded
+    }
+
+    private func finish(_ link: PairingLink, with reply: PairingReply) -> Bool {
+        let saved = existing(at: link.address)
+        var machine = saved ?? Machine(name: link.displayName, address: link.address, token: reply.token)
+        machine.token = reply.token
+        if saved == nil, reply.name.hasPrefix(link.name ?? ""), !reply.name.isEmpty {
+            machine.name = String(reply.name.prefix(Machine.maxNameLength))
+        }
+        guard put(machine) else { return false }
+        path = []
+        sheet = nil
+        return true
+    }
+
+    func existing(at address: MachineAddress) -> Machine? {
+        machines.first { $0.machine.address == address }?.machine
     }
 
     func accept(_ link: MachineLink) {
-        put(Machine(id: existing(for: link)?.id ?? UUID(), name: link.name, address: link.address, token: link.token))
+        put(Machine(id: existing(at: link.address)?.id ?? UUID(), name: link.name, address: link.address, token: link.token))
         path = []
         sheet = nil
     }

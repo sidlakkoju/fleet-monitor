@@ -71,16 +71,21 @@ private struct EmptyFleet: View {
                     .foregroundStyle(Theme.good)
                     .accessibilityHidden(true)
                 Text("No machines yet").font(.title2.weight(.semibold))
-                Text("Install the agent on a machine in your tailnet. Then scan its setup code, or enter its address and token.")
+                Text("Run this on a machine in your tailnet, then copy the line it prints.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.dim)
                     .multilineTextAlignment(.center)
+                CommandText()
                     .padding(.bottom, 8)
-                Button { model.sheet = .settings(.scan) } label: {
-                    Label("Scan setup code", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity, minHeight: 32)
+                Button { model.sheet = .settings(.paste) } label: {
+                    Label("Paste setup code", systemImage: "doc.on.clipboard").frame(maxWidth: .infinity, minHeight: 32)
                 }
                 .buttonStyle(.borderedProminent)
                 .foregroundStyle(.black)
+                Button { model.sheet = .settings(.scan) } label: {
+                    Label("Scan setup code", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.bordered)
                 Button { model.sheet = .settings(.add) } label: {
                     Text("Add by hand").frame(maxWidth: .infinity, minHeight: 32)
                 }
