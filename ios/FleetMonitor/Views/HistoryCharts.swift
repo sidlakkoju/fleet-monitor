@@ -158,9 +158,11 @@ private extension View {
     func historyAxes(_ range: HistoryRange, _ span: ClosedRange<Date>) -> some View {
         chartXScale(domain: span)
             .chartXAxis {
-                AxisMarks(values: .stride(by: range.axisStep.unit, count: range.axisStep.count)) { _ in
+                AxisMarks(values: .stride(by: range.axisStep.unit, count: range.axisStep.count)) { mark in
                     AxisGridLine().foregroundStyle(Theme.unlit)
-                    AxisValueLabel(format: range.axisFormat, centered: range == .week).foregroundStyle(Theme.dim)
+                    if range != .month || span.upperBound.timeIntervalSince(mark.as(Date.self) ?? .distantPast) > 3 * 86400 {
+                        AxisValueLabel(format: range.axisFormat, centered: range == .week).foregroundStyle(Theme.dim)
+                    }
                 }
             }
             .chartYAxis {

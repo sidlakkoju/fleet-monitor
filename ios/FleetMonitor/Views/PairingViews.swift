@@ -63,7 +63,7 @@ struct PairConfirmView: View {
                 #endif
             }
         }
-        .dialog(height: hasFailed ? 420 : 260, isLarge: typeSize.isAccessibilitySize)
+        .dialog(height: hasFailed ? 340 : 175, isLarge: typeSize.isAccessibilitySize)
         .interactiveDismissDisabled(pairing.phase == .working)
     }
 

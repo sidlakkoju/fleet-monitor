@@ -1,13 +1,20 @@
 import SwiftUI
 
+enum SettingsTab: String {
+    case general, devices
+    static let key = "settingsTab"
+}
+
 struct MacSettingsView: View {
+    @AppStorage(SettingsTab.key) private var tab = SettingsTab.general
+
     var body: some View {
-        TabView {
-            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
-            DeviceSettings().tabItem { Label("Devices", systemImage: "desktopcomputer") }
+        TabView(selection: $tab) {
+            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag(SettingsTab.general)
+            DeviceSettings().tabItem { Label("Devices", systemImage: "desktopcomputer") }.tag(SettingsTab.devices)
         }
         .formStyle(.grouped)
-        .frame(width: 480, height: 380)
+        .frame(width: 480, height: 290)
     }
 }
 
@@ -55,7 +62,7 @@ private struct DeviceSettings: View {
                 Text("Addresses and tokens stay in this Mac's Keychain.")
             }
         }
-        .sheet(item: $editing) { MachineForm(machine: $0).dialog(height: 480) }
+        .sheet(item: $editing) { MachineForm(machine: $0).dialog(height: 395) }
     }
 
     private func add(_ route: SettingsRoute) {

@@ -55,8 +55,8 @@ struct MacRootView: View {
         .background(VisibilityReader { model.sceneIsActive = $0 })
         .sheet(item: $model.sheet) { sheet in
             switch sheet {
-            case .settings(.add): MachineForm(machine: nil).dialog(height: 430)
-            case .settings(.edit(let id)): MachineForm(machine: model.state(id)?.machine).dialog(height: 480)
+            case .settings(.add): MachineForm(machine: nil).dialog(height: 345)
+            case .settings(.edit(let id)): MachineForm(machine: model.state(id)?.machine).dialog(height: 395)
             case .settings: MacPasteView()
             case .link(let link): LinkConfirmView(link: link)
             case .pair(let pairing): PairConfirmView(pairing: pairing)
@@ -133,7 +133,7 @@ private struct SidebarRow: View {
             StatusDot(state: state)
             VStack(alignment: .leading, spacing: 2) {
                 Text(state.machine.name).lineLimit(1)
-                Text(summary).font(.small).foregroundStyle(.secondary).lineLimit(1)
+                Text(summary).font(.small).opacity(0.7).lineLimit(1)
             }
             Spacer(minLength: 0)
             if state.isOnline, let warning = state.sample?.warnings.first {
@@ -149,7 +149,7 @@ private struct SidebarRow: View {
 
     private var summary: String {
         guard state.isOnline, let sample = state.sample else { return state.statusText }
-        return "cpu \(Units.percent(sample.cpu.total)) mem \(Units.percent(sample.mem.usedPercent))"
+        return "cpu \(Units.percent(sample.cpu.total)) · mem \(Units.percent(sample.mem.usedPercent))"
     }
 }
 

@@ -33,7 +33,7 @@ struct LinkConfirmView: View {
                 #endif
             }
         }
-        .dialog(height: 280)
+        .dialog(height: 205)
     }
 
     private var confirm: some View {
@@ -52,6 +52,6 @@ struct BadLinkView: View {
                     ToolbarItem(placement: .cancellationAction) { Button("Close") { model.sheet = nil } }
                 }
         }
-        .dialog(height: 260)
+        .dialog(height: 235)
     }
 }

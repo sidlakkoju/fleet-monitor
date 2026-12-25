@@ -10,7 +10,6 @@ struct FleetyMacApp: App {
         Window("Fleety", id: MainWindow.id) {
             MacRootView()
                 .environment(model)
-                .preferredColorScheme(.dark)
                 .frame(minWidth: 660, minHeight: 420)
         }
         .defaultSize(width: 1120, height: 780)
@@ -19,13 +18,13 @@ struct FleetyMacApp: App {
         Settings {
             MacSettingsView()
                 .environment(model)
-                .preferredColorScheme(.dark)
         }
 
-        MenuBarExtra("Fleety", systemImage: "chart.bar.xaxis", isInserted: $showsMenuBarItem) {
+        MenuBarExtra(isInserted: $showsMenuBarItem) {
             MenuPanel()
                 .environment(model)
-                .preferredColorScheme(.dark)
+        } label: {
+            Image(systemName: "chart.bar.xaxis").accessibilityLabel("Fleety")
         }
         .menuBarExtraStyle(.window)
     }
@@ -41,6 +40,8 @@ enum MenuBar {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) { NSApp.appearance = NSAppearance(named: .darkAqua) }
+
     /// With the menu bar item on, Fleety stays there. It asks the machines nothing until the item is opened.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !MenuBar.isShown }
 }

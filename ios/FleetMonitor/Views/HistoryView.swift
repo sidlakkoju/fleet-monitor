@@ -245,7 +245,12 @@ private struct SummaryPanel: View {
     var price: Double
     var range: HistoryRange
     var facts: [Fact]
+    #if os(macOS)
+    @Environment(\.openSettings) private var openSettings
+    @AppStorage(SettingsTab.key) private var tab = SettingsTab.general
+    #else
     @Environment(FleetModel.self) private var model
+    #endif
 
     private var priceLabel: some View {
         Label("$\(price.formatted(.number.precision(.fractionLength(2...4)))) per kWh", systemImage: "pencil").font(.small)
@@ -267,7 +272,10 @@ private struct SummaryPanel: View {
             if wh != nil {
                 Group {
                     #if os(macOS)
-                    SettingsLink { priceLabel }.buttonStyle(.link)
+                    Button {
+                        tab = .general
+                        openSettings()
+                    } label: { priceLabel }.buttonStyle(.link)
                     #else
                     Button { model.sheet = .settings(nil) } label: { priceLabel }
                     #endif
