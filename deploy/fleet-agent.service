@@ -1,0 +1,15 @@
+[Unit]
+Description=Fleet Monitor agent (idle until the app connects)
+
+[Service]
+ExecStart=%h/.local/bin/fleet-agent
+Restart=always
+RestartSec=10
+Environment=GOMAXPROCS=2
+MemoryMax=128M
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=default.target
