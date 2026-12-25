@@ -204,6 +204,7 @@ import "C"
 
 import (
 	"errors"
+	"math"
 	"os"
 	"sort"
 	"strings"
@@ -227,15 +228,8 @@ func (w *ioWindow[K]) rates(now time.Time, cur map[K]ioCount) func(K) (float64, 
 		if !ok || secs <= 0 {
 			return 0, 0
 		}
-		return perSecond(cur[k].in, p.in, secs), perSecond(cur[k].out, p.out, secs)
+		return rate(cur[k].in, p.in, secs), rate(cur[k].out, p.out, secs)
 	}
-}
-
-func perSecond(cur, prev uint64, secs float64) float64 {
-	if cur < prev {
-		return 0
-	}
-	return float64(cur-prev) / secs
 }
 
 type darwinCollector struct {
@@ -317,21 +311,23 @@ func (c *darwinCollector) readCPU(out *CPU) error {
 		for i := range n {
 			b, t := uint32(buf[i].busy-c.cores[i].busy), uint32(buf[i].total-c.cores[i].total)
 			if t > 0 {
-				out.Cores[i] = min(100, 100*float64(b)/float64(t))
+				out.Cores[i] = round1(min(100, 100*float64(b)/float64(t)))
 			}
 			busy, total = busy+uint64(b), total+uint64(t)
 		}
 		if total > 0 {
-			out.Total = min(100, 100*float64(busy)/float64(total))
+			out.Total = round1(min(100, 100*float64(busy)/float64(total)))
 		}
 	}
 	c.cores = append(c.cores[:0], buf[:n]...)
 	var load [3]C.double
 	if C.getloadavg(&load[0], 3) == 3 {
-		out.Load = [3]float64{float64(load[0]), float64(load[1]), float64(load[2])}
+		out.Load = [3]float64{round2(load[0]), round2(load[1]), round2(load[2])}
 	}
 	return nil
 }
+
+func round2(v C.double) float64 { return math.Round(float64(v)*100) / 100 }
 
 func readMem(out *Mem) error {
 	var m C.fm_mem
@@ -412,9 +408,9 @@ func (c *darwinCollector) readDiskIO() []DiskIO {
 	for _, d := range buf[:n] {
 		cur[uint64(d.id)] = ioCount{uint64(d.read), uint64(d.write)}
 	}
-	rate := c.disk.rates(time.Now(), cur)
+	perSec := c.disk.rates(time.Now(), cur)
 	for i := range buf[:n] {
-		r, w := rate(uint64(buf[i].id))
+		r, w := perSec(uint64(buf[i].id))
 		list = append(list, DiskIO{Device: C.GoString(&buf[i].name[0]), Read: r, Write: w})
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Device < list[j].Device })
@@ -432,14 +428,14 @@ func (c *darwinCollector) readNet() []NetIf {
 	for i := range buf[:n] {
 		cur[C.GoString(&buf[i].name[0])] = ioCount{uint64(buf[i].rx), uint64(buf[i].tx)}
 	}
-	rate := c.net.rates(time.Now(), cur)
+	perSec := c.net.rates(time.Now(), cur)
 	for i := range buf[:n] {
 		name := C.GoString(&buf[i].name[0])
 		total := cur[name]
 		if strings.HasPrefix(name, "lo") || total.in+total.out == 0 {
 			continue
 		}
-		rx, tx := rate(name)
+		rx, tx := perSec(name)
 		list = append(list, NetIf{Name: name, RX: rx, TX: tx, RXTotal: total.in, TXTotal: total.out, Virtual: isVirtual(name)})
 	}
 	return list
@@ -471,7 +467,7 @@ func readBattery() *Battery {
 		out.Minutes = &m
 	}
 	if b.hasPower != 0 {
-		w := float64(b.milliwatts) / 1000
+		w := round1(float64(b.milliwatts) / 1000)
 		out.Watts = &w
 	}
 	if n := int(b.cycles); n >= 0 {

@@ -353,10 +353,10 @@ import "C"
 import (
 	"bytes"
 	"context"
+	"math"
 	"os/exec"
 	"os/user"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -366,7 +366,6 @@ type procCount struct {
 	pid int
 	cpu time.Duration
 	rss uint64
-	pc  float64
 }
 
 type detailState struct {
@@ -414,12 +413,12 @@ func (c *darwinCollector) readDetail(s *Sample) {
 	}
 	d := c.detail
 	if d.freq != nil {
-		s.CPU.FreqMHz = float64(C.fm_freq_read(d.freq))
+		s.CPU.FreqMHz = math.Round(float64(C.fm_freq_read(d.freq)))
 	}
 	groups := d.readTemps()
 	add := func(label string, v float64, g C.fm_group) {
 		if g.count > 0 {
-			s.Temps = append(s.Temps, Temp{Label: label, C: v})
+			s.Temps = append(s.Temps, Temp{Label: label, C: round1(v)})
 		}
 	}
 	mean := func(g C.fm_group) float64 { return float64(g.sum) / float64(max(g.count, 1)) }
@@ -432,7 +431,7 @@ func (c *darwinCollector) readDetail(s *Sample) {
 	s.Fans = d.readFans()
 	if g := d.readGPU(); g != nil {
 		if gpu.count > 0 {
-			t := mean(gpu)
+			t := round1(mean(gpu))
 			g.TempC = &t
 		}
 		s.GPUs = []GPU{*g}
@@ -457,7 +456,7 @@ func (d *detailState) readFans() []Fan {
 	n := int(C.fm_smc_fans(d.smc, &rpm[0], C.int(len(rpm))))
 	var fans []Fan
 	for i := range n {
-		fans = append(fans, Fan{Label: "Fan " + strconv.Itoa(i+1), RPM: float64(rpm[i])})
+		fans = append(fans, Fan{Label: "Fan " + strconv.Itoa(i+1), RPM: math.Round(float64(rpm[i]))})
 	}
 	return fans
 }
@@ -484,8 +483,10 @@ func (c *darwinCollector) readProcs() *ProcList {
 	}
 	now := time.Now()
 	list := make([]procCount, 0, n)
+	cur := make(map[int]time.Duration, n)
 	var foreign []string
 	for _, p := range buf[:n] {
+		cur[int(p.pid)] = cpuUnknown
 		if p.known != 0 {
 			list = append(list, procCount{pid: int(p.pid), cpu: time.Duration(p.ns), rss: uint64(p.rss)})
 		} else if p.pid > 0 {
@@ -495,37 +496,23 @@ func (c *darwinCollector) readProcs() *ProcList {
 	list = append(list, readForeign(foreign)...)
 
 	secs := now.Sub(d.procsAt).Seconds()
-	cur := make(map[int]time.Duration, n)
-	for _, p := range buf[:n] {
-		cur[int(p.pid)] = cpuUnknown
-	}
-	for i := range list {
-		p := &list[i]
+	procs := make([]Proc, len(list))
+	for i, p := range list {
 		cur[p.pid] = p.cpu
-		if d.procs == nil {
-			continue
+		procs[i] = Proc{PID: p.pid, Mem: p.rss}
+		if d.procs != nil {
+			procs[i].CPU = round1(100 * cpuUsed(d.procs, p.pid, p.cpu).Seconds() / secs)
 		}
-		p.pc = 100 * cpuUsed(d.procs, p.pid, p.cpu).Seconds() / secs
 	}
 	d.procs, d.procsAt = cur, now
 
 	out := &ProcList{Total: n, Top: []Proc{}}
-	picked := map[int]bool{}
-	pick := func(less func(a, b *procCount) bool) {
-		sort.Slice(list, func(i, j int) bool { return less(&list[i], &list[j]) })
-		for _, p := range list[:min(topN, len(list))] {
-			if picked[p.pid] {
-				continue
-			}
-			picked[p.pid] = true
-			if name, owner, ok := c.identify(p.pid); ok {
-				out.Top = append(out.Top, Proc{PID: p.pid, Name: name, User: owner, CPU: p.pc, Mem: p.rss})
-			}
+	for _, p := range pickTop(procs) {
+		var ok bool
+		if p.Name, p.User, ok = c.identify(p.PID); ok {
+			out.Top = append(out.Top, p)
 		}
 	}
-	pick(func(a, b *procCount) bool { return a.rss > b.rss })
-	pick(func(a, b *procCount) bool { return a.pc > b.pc })
-	sort.SliceStable(out.Top, func(i, j int) bool { return out.Top[i].CPU > out.Top[j].CPU })
 	return out
 }
 
