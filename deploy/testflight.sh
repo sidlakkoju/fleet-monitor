@@ -9,7 +9,7 @@
 #                     and its issuer ID in a file named issuer-id
 #                     (default: ~/.config/fleet-monitor/app-store-connect)
 set -euo pipefail
-umask 077
+umask 022
 usage() { echo "usage: $0 <commit> [--mac] [--upload]" >&2; exit 2 }
 [[ $# -ge 1 && $1 != -* ]] || usage
 scheme=FleetMonitor platform=iOS upload=

@@ -26,7 +26,7 @@ There is also a native Mac app, for macOS 15 or later: the same live view and hi
 
 <img src="docs/screenshots/mac.png" width="92%" alt="The Mac app with two machines in the sidebar and the live view of one">
 
-It is not on TestFlight yet. To build it, choose the FleetMonitorMac scheme [in Xcode](#build-the-app) and pick your team, which the Keychain needs.
+It comes through the same TestFlight link, once Apple has approved the Mac beta as well. To build it yourself, choose the FleetMonitorMac scheme [in Xcode](#build-the-app) and pick your team, which the Keychain needs.
 
 ## Set up a machine
 
