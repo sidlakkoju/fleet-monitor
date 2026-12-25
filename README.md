@@ -24,9 +24,11 @@ deploy/install-macos.sh      # or: launchd agent
 
 There are three ways to add the machine to the app:
 
-- **Paste a setup code**, when you are not at the machine. `~/.local/bin/fleet-agent -pair-code` prints one `fleety://` link. Tap it, or copy it and use "Paste setup code" in the app. It works once, within 10 minutes, and does not contain the token, so it can go through a chat. Your phone must be on the tailnet.
-- **Scan a QR code.** `~/.local/bin/fleet-agent -pair` prints one, with a setup code below it. The QR code contains the token, so do not share a picture of it.
+- **Paste a setup code**, when you are not at the machine. `~/.local/bin/fleet-agent -pair-code` prints one `fleety://` link. Tap it, or copy it and use "Paste setup code" in the app.
+- **Scan a QR code.** `~/.local/bin/fleet-agent -pair` prints a new setup code as a QR code.
 - **By hand**, with the address and the token from `~/.config/fleet-monitor/token`.
+
+A setup code works once, within 10 minutes, and does not contain the token, so it can go through a chat. A newer code replaces it. Your phone must be on the tailnet.
 
 If a Linux machine runs `ufw`, allow the port on the Tailscale interface only:
 

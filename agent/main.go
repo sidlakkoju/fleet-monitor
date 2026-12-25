@@ -26,8 +26,8 @@ func main() {
 	port := flag.Int("port", 9977, "TCP port on the Tailscale address")
 	loopback := flag.Bool("loopback", false, "listen on 127.0.0.1 instead, for development")
 	showVersion := flag.Bool("version", false, "print the version and exit")
-	pair := flag.Bool("pair", false, "print a QR code that adds this machine to the app; it contains the token")
-	pairCode := flag.Bool("pair-code", false, "print a one-time setup code to paste into the app, valid for 10 minutes; it does not contain the token")
+	pair := flag.Bool("pair", false, "like -pair-code, with a QR code to scan")
+	pairCode := flag.Bool("pair-code", false, "print a one-time setup code to paste into the app, valid for 10 minutes")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
@@ -40,7 +40,7 @@ func main() {
 	}
 	store := newPairStore(*tokenFile)
 	if *pair || *pairCode {
-		if err := printPairing(store, *port, token, *pair); err != nil {
+		if err := printPairing(store, *port, *pair); err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -66,9 +66,10 @@ func machineName() string {
 	return name
 }
 
-// printPairing writes the setup code alone to stdout when qr is false, so
-// scripts can pass it on. Hints and errors go to stderr.
-func printPairing(store *pairStore, port int, token string, qr bool) error {
+// printPairing makes a setup code and prints it, below a QR code of the same
+// link when qr is true. The code alone goes to stdout, so scripts can pass it
+// on; hints and errors go to stderr.
+func printPairing(store *pairStore, port int, qr bool) error {
 	ip, err := tailscaleIP()
 	if err != nil {
 		return err
@@ -84,18 +85,15 @@ func printPairing(store *pairStore, port int, token string, qr bool) error {
 	if err != nil {
 		return err
 	}
-	name := machineName()
+	code := setupCode(machineName(), ip, port, secret)
 	if qr {
-		if err := printQR(os.Stdout, pairLink(name, ip, port, token)); err != nil {
+		if err := printQR(os.Stdout, code); err != nil {
 			return err
 		}
-		fmt.Printf("Scan this in Fleety to add %s. The QR code contains the token: do not send a picture of it.\n\n", name)
-		fmt.Println("Or paste this setup code. It works once, within 10 minutes, and is safe to send to yourself:")
+		log.Print("Scan this in Fleety, or paste the setup code:")
 	}
-	fmt.Println(setupCode(name, ip, port, secret))
-	if !qr {
-		log.Print("Works once, within 10 minutes. It replaces any earlier setup code.")
-	}
+	fmt.Println(code)
+	log.Print("Works once, within 10 minutes. It replaces any earlier setup code.")
 	return nil
 }
 

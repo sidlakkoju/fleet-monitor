@@ -3,18 +3,9 @@ package main
 import (
 	"fmt"
 	"io"
-	"net/netip"
-	"net/url"
-	"strconv"
-	"strings"
 
 	"rsc.io/qr"
 )
-
-func pairLink(name string, ip netip.Addr, port int, token string) string {
-	q := url.Values{"name": {name}, "host": {ip.String()}, "port": {strconv.Itoa(port)}, "token": {token}}
-	return "fleetmonitor://add?" + strings.ReplaceAll(q.Encode(), "+", "%20")
-}
 
 // printQR draws two modules per character cell, in fixed black and white so it
 // scans on any terminal theme.

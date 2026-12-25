@@ -11,7 +11,7 @@ Plain HTTP on the machine's Tailscale IPv4 address, TCP port **9977**. Tailscale
 
 ## Pairing with a setup code
 
-`fleet-agent -pair-code` prints one line and exits:
+`fleet-agent -pair-code` prints one line and exits. `fleet-agent -pair` prints the same kind of link with a QR code of it:
 
 ```
 fleety://pair?host=100.118.120.62&port=9977&code=<16 characters>&name=cachypc
@@ -36,8 +36,6 @@ Content-Type: application/json
 | 429 | `{"error": "slow_down"}` | Five failed tries within a minute. All tries are refused until `Retry-After` seconds have passed. |
 | 400, 415, 500 | `{"error": "..."}` | Malformed request, or the agent could not record the use. |
 | 401 | plain text | An older agent without this route. Update it. |
-
-The QR code of `fleet-agent -pair` is a different link, `fleetmonitor://add?host=..&port=..&name=..&token=..`, which holds the token itself.
 
 ## Lifecycle
 

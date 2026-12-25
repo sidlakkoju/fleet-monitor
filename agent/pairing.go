@@ -23,8 +23,8 @@ import (
 
 // Pairing hands the bearer token to a phone that holds a setup code.
 //
-// "fleet-agent -pair-code" writes the hash of a one-time secret to a file and
-// prints the secret inside a fleety:// link. The running agent reads that file
+// "fleet-agent -pair-code", or -pair with a QR code, writes the hash of a
+// one-time secret to a file and prints the secret inside a fleety:// link. The running agent reads that file
 // when a client calls POST /v1/pair, so it needs no restart and does nothing
 // in between. Only the newest code counts.
 
@@ -195,7 +195,7 @@ func pairHandler(store *pairStore, name, token string) http.HandlerFunc {
 	}
 }
 
-// setupCode is what people paste into the app. It holds no token.
+// setupCode is what people paste or scan into the app. It holds no token.
 func setupCode(name string, ip netip.Addr, port int, secret string) string {
 	return "fleety://pair?host=" + ip.String() + "&port=" + strconv.Itoa(port) +
 		"&code=" + secret + "&name=" + strings.ReplaceAll(url.QueryEscape(name), "+", "%20")
