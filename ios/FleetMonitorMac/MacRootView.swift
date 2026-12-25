@@ -1,0 +1,185 @@
+import SwiftUI
+
+/// What the sidebar selects.
+enum Place: Hashable {
+    case all
+    case machine(Machine.ID)
+}
+
+extension FleetModel {
+    var place: Place {
+        get { path.last?.machine.map(Place.machine) ?? .all }
+        set { go(to: newValue, history: showsHistory) }
+    }
+
+    var showsHistory: Bool {
+        get { if case .history = path.last { true } else { false } }
+        set { go(to: place, history: newValue) }
+    }
+
+    private func go(to place: Place, history: Bool) {
+        let next: [Route] = switch (place, history) {
+        case (.all, false): []
+        case (.all, true): [.history(nil)]
+        case (.machine(let id), false): [.detail(id)]
+        case (.machine(let id), true): [.history(id)]
+        }
+        if next != path { path = next }
+    }
+}
+
+struct MacRootView: View {
+    @Environment(FleetModel.self) private var model
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationSplitView {
+            Sidebar().navigationSplitViewColumnWidth(min: 190, ideal: 230, max: 340)
+        } detail: {
+            page
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.background)
+                .toolbar {
+                    if !model.machines.isEmpty {
+                        ToolbarItem(placement: .primaryAction) {
+                            Picker("View", selection: $model.showsHistory) {
+                                Text("Live").tag(false)
+                                Text("History").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                    }
+                }
+        }
+        .background(VisibilityReader { model.sceneIsActive = $0 })
+        .sheet(item: $model.sheet) { sheet in
+            switch sheet {
+            case .settings(.add): MachineForm(machine: nil).dialog(height: 345)
+            case .settings(.edit(let id)): MachineForm(machine: model.state(id)?.machine).dialog(height: 395)
+            case .settings: MacPasteView()
+            case .link(let link): LinkConfirmView(link: link)
+            case .pair(let pairing): PairConfirmView(pairing: pairing)
+            case .badLink(let text): BadLinkView(text: text)
+            }
+        }
+        .onOpenURL { model.open($0) }
+        #if DEBUG
+        .task {
+            guard DebugLaunch.current.route == "settings" else { return }
+            model.sheet = nil
+            openSettings()
+        }
+        #endif
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        switch model.path.last {
+        case .detail(let id): if let state = model.state(id) { DetailView(state: state).id(id) }
+        case .history(let id): HistoryView(machineID: id)
+        case nil: MacOverview()
+        }
+    }
+}
+
+private struct Sidebar: View {
+    @Environment(FleetModel.self) private var model
+    @State private var removing: Machine?
+
+    var body: some View {
+        List(selection: Binding<Place?>(get: { model.place }, set: { if let place = $0 { model.place = place } })) {
+            Label("All devices", systemImage: "square.grid.2x2").tag(Place.all)
+            if !model.machines.isEmpty {
+                Section("Devices") {
+                    ForEach(model.machines) { state in
+                        SidebarRow(state: state)
+                            .tag(Place.machine(state.id))
+                            .contextMenu {
+                                Button("Edit…") { model.sheet = .settings(.edit(state.id)) }
+                                Button("Remove…", role: .destructive) { removing = state.machine }
+                            }
+                    }
+                    .onMove { model.move(from: $0, to: $1) }
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            Menu {
+                Button("Paste Setup Code…") { model.sheet = .settings(.paste) }
+                Button("Add by Hand…") { model.sheet = .settings(.add) }
+            } label: {
+                Label("Add device", systemImage: "plus")
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+        }
+        .confirmationDialog("Remove \(removing?.name ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            presenting: removing) { machine in
+            Button("Remove", role: .destructive) { model.delete([machine.id]) }
+        } message: { _ in
+            Text("Its address and token are removed from this Mac.")
+        }
+    }
+}
+
+private struct SidebarRow: View {
+    var state: MachineState
+
+    var body: some View {
+        HStack(spacing: 8) {
+            StatusDot(state: state)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.machine.name).lineLimit(1)
+                Text(summary).font(.small).opacity(0.7).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if state.isOnline, let warning = state.sample?.warnings.first {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Theme.color(warning.level))
+                    .help(warning.text)
+                    .accessibilityLabel(warning.text)
+            }
+        }
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var summary: String {
+        guard state.isOnline, let sample = state.sample else { return state.statusText }
+        return "cpu \(Units.percent(sample.cpu.total)) · mem \(Units.percent(sample.mem.usedPercent))"
+    }
+}
+
+private struct MacOverview: View {
+    @Environment(FleetModel.self) private var model
+
+    var body: some View {
+        Group {
+            if model.machines.isEmpty, model.vaultNotice == nil { EmptyFleet() } else { cards }
+        }
+        .navigationTitle("All devices")
+    }
+
+    private var cards: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                if let notice = model.vaultNotice {
+                    Banner(icon: "lock", text: notice)
+                }
+                if model.nothingAnswers {
+                    Banner(icon: "network.slash", text: "No machine answers. Check that Tailscale is connected on this Mac.")
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 350), spacing: 16, alignment: .top)], spacing: 16) {
+                    ForEach(model.machines) { state in
+                        Button { model.place = .machine(state.id) } label: { MachineCard(state: state) }
+                            .buttonStyle(CardButtonStyle())
+                    }
+                }
+            }
+            .padding(16)
+        }
+    }
+}

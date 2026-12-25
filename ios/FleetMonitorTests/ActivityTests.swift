@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import Testing
 @testable import FleetMonitor
 
@@ -52,6 +53,34 @@ struct ActivityTests {
         activity.update(sceneIsActive: true, screen: .detail(id))
         activity.update(sceneIsActive: true, screen: .detail(UUID()))
         #expect(recorder.calls == ["open", "close", "open"])
+    }
+
+    @Test func aSidebarKeepsPollingNextToTheStream() {
+        let recorder = Recorder()
+        let activity = Activity(driver: recorder)
+        activity.update(sceneIsActive: true, screen: .overview, keepsPolling: true)
+        activity.update(sceneIsActive: true, screen: .detail(id), keepsPolling: true)
+        #expect(activity.current == ActivityPlan(polls: true, streams: id))
+        activity.update(sceneIsActive: true, screen: .other, keepsPolling: true)
+        #expect(activity.current == .poll)
+        activity.update(sceneIsActive: true, screen: .detail(id), keepsPolling: true)
+        activity.update(sceneIsActive: false, screen: .detail(id), keepsPolling: true)
+        #expect(activity.current == .idle)
+        #expect(recorder.calls == ["poll", "open", "close", "open", "stop poll", "close"])
+    }
+
+    @Test func historyLoadsBehindASheetOnlyNextToASidebar() {
+        for showsSidebar in [false, true] {
+            let model = FleetModel(vault: MemoryVault([]), showsSidebar: showsSidebar)
+            #expect(!model.historyMayLoad)
+            model.sceneIsActive = true
+            #expect(model.historyMayLoad)
+            model.sheet = .settings(nil)
+            #expect(model.historyMayLoad == showsSidebar)
+            model.sceneIsActive = false
+            model.menuIsOpen = true
+            #expect(!model.historyMayLoad)
+        }
     }
 
     @Test func restartKeepsIdleIdle() {
@@ -166,8 +195,19 @@ struct ProblemTests {
 }
 
 struct VaultTests {
-    @Test func roundTripInTheKeychain() throws {
-        let vault = KeychainVault(service: "com.sidlakkoju.fleetmonitor.tests.\(UUID().uuidString)")
+    private static let vault = KeychainVault(service: "com.sidlakkoju.fleetmonitor.tests.\(UUID().uuidString)")
+
+    /// A Mac build without a team, signed to run locally, has no access to the data protection keychain.
+    private static var hasKeychain: Bool {
+        #if os(macOS)
+        SecTaskCreateFromSelf(nil).flatMap { SecTaskCopyValueForEntitlement($0, "keychain-access-groups" as CFString, nil) } != nil
+        #else
+        true
+        #endif
+    }
+
+    @Test(.enabled(if: hasKeychain, "needs a build signed by a team")) func roundTripInTheKeychain() throws {
+        let vault = Self.vault
         #expect(try vault.load().isEmpty)
         let machines = [
             Machine(name: "b", address: try MachineAddress(host: "box"), token: "one"),

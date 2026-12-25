@@ -6,18 +6,24 @@ enum Screen: Equatable, Sendable {
     case other
 }
 
-enum ActivityPlan: Equatable, Sendable {
-    case idle
-    case poll
-    case stream(Machine.ID)
+struct ActivityPlan: Equatable, Sendable {
+    var polls = false
+    var streams: Machine.ID?
 
-    static func plan(sceneIsActive: Bool, screen: Screen) -> ActivityPlan {
+    static let idle = ActivityPlan()
+    static let poll = ActivityPlan(polls: true)
+    static func stream(_ id: Machine.ID) -> ActivityPlan { ActivityPlan(streams: id) }
+
+    /// `keepsPolling` is for a layout that shows all machines next to the open one, as the Mac's sidebar does.
+    static func plan(sceneIsActive: Bool, screen: Screen, keepsPolling: Bool = false) -> ActivityPlan {
         guard sceneIsActive else { return .idle }
-        switch screen {
-        case .overview: return .poll
-        case .detail(let id): return .stream(id)
-        case .other: return .idle
+        var plan: ActivityPlan = switch screen {
+        case .overview: .poll
+        case .detail(let id): .stream(id)
+        case .other: .idle
         }
+        if keepsPolling { plan.polls = true }
+        return plan
     }
 }
 
@@ -36,8 +42,8 @@ final class Activity {
 
     init(driver: ActivityDriver) { self.driver = driver }
 
-    func update(sceneIsActive: Bool, screen: Screen) {
-        move(to: .plan(sceneIsActive: sceneIsActive, screen: screen))
+    func update(sceneIsActive: Bool, screen: Screen, keepsPolling: Bool = false) {
+        move(to: .plan(sceneIsActive: sceneIsActive, screen: screen, keepsPolling: keepsPolling))
     }
 
     func restart() {
@@ -47,18 +53,13 @@ final class Activity {
     }
 
     private func move(to next: ActivityPlan) {
-        guard next != current else { return }
-        switch current {
-        case .idle: break
-        case .poll: driver?.stopPolling()
-        case .stream: driver?.closeStream()
-        }
+        let last = current
+        guard next != last else { return }
+        if last.polls, !next.polls { driver?.stopPolling() }
+        if last.streams != nil, last.streams != next.streams { driver?.closeStream() }
         current = next
-        switch next {
-        case .idle: break
-        case .poll: driver?.startPolling()
-        case .stream(let id): driver?.openStream(id)
-        }
+        if next.polls, !last.polls { driver?.startPolling() }
+        if let id = next.streams, id != last.streams { driver?.openStream(id) }
     }
 }
 

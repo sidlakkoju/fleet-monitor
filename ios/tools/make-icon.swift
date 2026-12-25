@@ -3,11 +3,26 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
+// make-icon.swift <output.png>          the iPhone icon
+// make-icon.swift --mac <folder>        the Mac icon in all its sizes, on a rounded tile
+let isMac = CommandLine.arguments[1] == "--mac"
 let side = 1024
-let out = URL(fileURLWithPath: CommandLine.arguments[1])
+let out = URL(fileURLWithPath: CommandLine.arguments[isMac ? 2 : 1])
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
-let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+
+func canvas(_ side: Int) -> CGContext {
+    CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+              bitmapInfo: (isMac ? CGImageAlphaInfo.premultipliedLast : .noneSkipLast).rawValue)!
+}
+
+let context = canvas(side)
+if isMac {
+    let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
+    context.addPath(CGPath(roundedRect: tile, cornerWidth: 185, cornerHeight: 185, transform: nil))
+    context.clip()
+    context.translateBy(x: tile.minX, y: tile.minY)
+    context.scaleBy(x: tile.width / Double(side), y: tile.height / Double(side))
+}
 
 func color(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> CGColor {
     CGColor(colorSpace: space, components: [r, g, b, a])!
@@ -42,6 +57,20 @@ for (column, height) in heights.enumerated() {
     }
 }
 
-let target = CGImageDestinationCreateWithURL(out as CFURL, UTType.png.identifier as CFString, 1, nil)!
-CGImageDestinationAddImage(target, context.makeImage()!, nil)
-guard CGImageDestinationFinalize(target) else { fatalError("could not write \(out.path)") }
+func write(_ image: CGImage, to url: URL) {
+    let target = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
+    CGImageDestinationAddImage(target, image, nil)
+    guard CGImageDestinationFinalize(target) else { fatalError("could not write \(url.path)") }
+}
+
+let image = context.makeImage()!
+if isMac {
+    for size in [16, 32, 64, 128, 256, 512, 1024] {
+        let small = canvas(size)
+        small.interpolationQuality = .high
+        small.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+        write(small.makeImage()!, to: out.appendingPathComponent("mac-\(size).png"))
+    }
+} else {
+    write(image, to: out)
+}

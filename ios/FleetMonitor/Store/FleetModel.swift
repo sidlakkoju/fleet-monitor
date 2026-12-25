@@ -112,11 +112,13 @@ final class FleetModel: ActivityDriver {
             sync()
         }
     }
+    /// On the iPhone, whether the app is in front. On the Mac, whether any part of its window can be seen.
     var sceneIsActive = false {
-        didSet {
-            if sceneIsActive, !isLoaded { load() }
-            sync()
-        }
+        didSet { wake(sceneIsActive) }
+    }
+    /// The Mac's menu bar panel.
+    var menuIsOpen = false {
+        didSet { wake(menuIsOpen) }
     }
 
     @ObservationIgnored private let vault: MachineVault
@@ -125,12 +127,15 @@ final class FleetModel: ActivityDriver {
     @ObservationIgnored private var client: AgentClient?
     @ObservationIgnored private var pollers: [SnapshotPoller] = []
     @ObservationIgnored private var stream: LiveStream?
+    @ObservationIgnored private var streamed: Machine.ID?
 
     @ObservationIgnored private let exchange: Pairing.Exchange
+    @ObservationIgnored private let showsSidebar: Bool
 
-    init(vault: MachineVault, exchange: @escaping Pairing.Exchange = PairingClient.exchange) {
+    init(vault: MachineVault, showsSidebar: Bool = false, exchange: @escaping Pairing.Exchange = PairingClient.exchange) {
         self.vault = vault
         self.exchange = exchange
+        self.showsSidebar = showsSidebar
         load()
     }
 
@@ -149,8 +154,16 @@ final class FleetModel: ActivityDriver {
 
     func state(_ id: Machine.ID) -> MachineState? { machines.first { $0.id == id } }
 
+    /// The history loads while its screen can be seen. A sheet covers it on the iPhone, not on the Mac.
+    var historyMayLoad: Bool { sceneIsActive && (showsSidebar || sheet == nil) }
+
+    private func wake(_ isVisible: Bool) {
+        if isVisible, !isLoaded { load() }
+        sync()
+    }
+
     private func sync() {
-        activity.update(sceneIsActive: sceneIsActive, screen: screen)
+        activity.update(sceneIsActive: sceneIsActive || menuIsOpen, screen: sceneIsActive ? screen : .overview, keepsPolling: showsSidebar)
     }
 
     private func load() {
@@ -159,7 +172,7 @@ final class FleetModel: ActivityDriver {
             isLoaded = true
             vaultNotice = nil
         } catch let error as VaultError where error.isLocked {
-            vaultNotice = "Unlock the iPhone to read the saved machines."
+            vaultNotice = "Unlock the \(Device.name) to read the saved machines."
         } catch {
             isLoaded = true
             vaultNotice = "The saved machines could not be read. Add them again."
@@ -207,6 +220,7 @@ final class FleetModel: ActivityDriver {
         machines.removeAll { ids.contains($0.id) }
         path.removeAll { $0.machine.map(ids.contains) ?? false }
         save()
+        activity.restart()
     }
 
     func move(from offsets: IndexSet, to destination: Int) {
@@ -274,8 +288,8 @@ final class FleetModel: ActivityDriver {
         self.client = client
         pollers = machines.map { state in
             state.resume()
-            return SnapshotPoller { [weak state] in
-                guard let state else { return true }
+            return SnapshotPoller { [weak self, weak state] in
+                guard let state, self?.streamed != state.id else { return true } // its stream has newer values
                 do throws(AgentProblem) {
                     let sample = try await client.snapshot(of: state.machine)
                     guard !Task.isCancelled else { return true }
@@ -309,11 +323,13 @@ final class FleetModel: ActivityDriver {
             }
         }
         self.stream = stream
+        streamed = id
         stream.open()
     }
 
     func closeStream() {
         stream?.close()
         stream = nil
+        streamed = nil
     }
 }

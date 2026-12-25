@@ -15,7 +15,9 @@ struct KeychainVault: MachineVault {
     var service = "com.sidlakkoju.fleetmonitor.machines"
 
     private var query: [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: "machines", kSecAttrSynchronizable: false]
+        // The data protection keychain is the only one on the iPhone. On the Mac it has to be asked for.
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: "machines", kSecAttrSynchronizable: false,
+         kSecUseDataProtectionKeychain: true]
     }
 
     func load() throws -> [Machine] {
