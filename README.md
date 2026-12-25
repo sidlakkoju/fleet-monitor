@@ -1,82 +1,123 @@
 # Fleety
 
-btop for a Tailscale fleet, on an iPhone. The App Store Connect name is "Fleety: Device Monitor"; the repo, bundle ID and agent keep their original Fleet Monitor names. A small read-only agent runs on each machine, and the iOS app talks to it directly over the tailnet.
+Fleety shows what your computers are doing, on your iPhone. It looks a lot like btop: CPU, memory, disks, network, GPU, temperatures and processes, live. It also keeps a history of how much power each machine used and what that cost.
 
-- `agent/`: Go service for Linux and macOS
-- `ios/`: SwiftUI app ([how it works](ios/README.md))
-- `deploy/`: install, uninstall and TestFlight scripts
-- [`docs/PROTOCOL.md`](docs/PROTOCOL.md): the wire format
+It works with Linux machines and Macs (tested on Apple silicon), over [Tailscale](https://tailscale.com). There is no account and no server in between.
 
-## Live metrics on demand
+<p>
+  <img src="docs/screenshots/devices.png" width="30%" alt="List of two machines with CPU, memory, disk and network">
+  <img src="docs/screenshots/detail.png" width="30%" alt="Live CPU cores and GPU of one machine">
+  <img src="docs/screenshots/detail-processes.png" width="30%" alt="Fans and running processes of one machine">
+</p>
+<p>
+  <img src="docs/screenshots/history-day.png" width="30%" alt="Energy and power of one machine over a day">
+  <img src="docs/screenshots/history-month.png" width="30%" alt="Energy of all machines over a month">
+</p>
 
-Live sampling runs only while the app is on screen and connected. It stops when the last client leaves. A phone that vanishes without closing its connection is dropped within 9 seconds. GPU, temperatures, fans and processes are read only while a machine's detail screen is open. The app disconnects when it goes to the background or the phone locks, and has no background refresh.
+The data in these screenshots is made up.
 
-## Energy and usage history
+## Get the app
 
-One thing always runs: every 15 seconds the agent logs power, CPU, GPU and memory use, so the app can show the past day, week, month and year. The log is in `~/.local/share/fleet-monitor`, at most about 2 MB: minutes for 9 days and hours for 800 days, 64 bytes each. New minutes go to disk every 5 minutes; a crash or power cut loses at most those.
+[Join the TestFlight beta](https://testflight.apple.com/join/97t2N8fF). The link starts working once Apple has approved the beta. You need an iPhone with iOS 18 or later. You can also [build it yourself](#build-the-app).
+
+## Set up a machine
+
+You need Tailscale on the machine and on your phone, signed in to the same tailnet, and [Go](https://go.dev/dl/) 1.21 or later and Git on the machine. A Mac also needs the Command Line Tools (`xcode-select --install`).
+
+1. Install the agent. The same command works on Linux and macOS:
+
+   ```bash
+   git clone https://github.com/sidlakkoju/fleet-monitor.git && ./fleet-monitor/install.sh
+   ```
+
+2. Get a setup code:
+
+   ```bash
+   ~/.local/bin/fleet-agent -pair
+   ```
+
+3. In the app, open Settings and tap "Scan setup code". If you are not in front of the machine, copy the `fleety://` link printed under the QR code and use "Paste setup code".
+
+<p>
+  <img src="docs/screenshots/settings.png" width="30%" alt="Settings with the machine list and the ways to add a machine">
+  <img src="docs/screenshots/pair.png" width="30%" alt="Confirming a new machine">
+</p>
+
+The agent runs as a systemd user service or a launchd agent, without root. To upgrade, run `git pull` and `./install.sh` again. Your pairing and history are kept.
+
+### Extra steps on some Linux machines
+
+- **No desktop login**, such as a server: run `loginctl enable-linger` once, so the agent starts at boot.
+- **Firewall**: allow TCP port 9977 on the Tailscale interface. With ufw: `sudo ufw allow in on tailscale0 to any port 9977 proto tcp`
+- **Power history**: Linux lets only root read the CPU's energy counter. `sudo deploy/install-linux-power.sh $USER` adds a udev rule that lets your user's group read it too. Without it you get usage history but no power.
+
+## How it works
+
+Each machine runs a small agent written in Go. The app connects straight to it over your tailnet.
+
+Live readings are taken only while the app is open. When you close it, the agent goes idle, and GPU, sensors and processes are read only while you look at that machine's screen.
+
+The history is the one thing that always runs. Every 15 seconds the agent logs power and usage to `~/.local/share/fleet-monitor` on that machine. The file stays under about 2 MB. The app charts the last day, week, month or year from it.
+
+## How accurate is the power?
+
+Part of it is measured and part is a guess. The app marks which is which.
 
 | | Measured | Estimated |
 |---|---|---|
-| Linux | CPU package (RAPL counter), NVIDIA GPU (NVML counter) | The rest: 30 W for board, memory, drives and fans, plus 10% power supply loss on everything |
-| Mac | Whole system (SMC sensor `PSTR`), on battery or not | 10% charger loss |
+| Linux | CPU, and NVIDIA GPUs | Everything else: 30 W, plus 10% lost in the power supply |
+| Mac | The whole computer | 10% lost in the charger |
 
-The estimates are the constants at the top of `agent/meter_linux.go` and `agent/meter_darwin.go`. Set them from a plug-in power meter for better totals. Time asleep or switched off is a gap, not zero watts measured. A Mac's energy should count when it is used, not when the battery is charged. Whether `PSTR` leaves out the charging power has not been checked yet; if it does not, energy that went through the battery counts twice.
+The 30 W stands for the board, memory, drives and fans, and can be well off for your machine. AMD and Intel graphics cards are not measured. If you own a plug-in power meter, correct the constants at the top of [`agent/meter_linux.go`](agent/meter_linux.go) or [`agent/meter_darwin.go`](agent/meter_darwin.go) and install again.
 
-On Linux only root can read the CPU counter, so allow the agent's user once:
-
-```bash
-sudo deploy/install-linux-power.sh $USER
-```
-
-It installs a udev rule that lets that user's group read the counter, also after a reboot. Other users still cannot, because fast readings can leak what other programs do. Without it the agent logs usage but no power. The price per kWh is a setting in the app.
-
-## Add a machine
-
-The machine needs Tailscale, Git and Go. On a Mac it also needs the Command Line Tools.
-
-```bash
-git clone git@github.com:sidlakkoju/fleet-monitor.git && cd fleet-monitor
-deploy/install-linux.sh      # systemd user service
-deploy/install-macos.sh      # or: launchd agent
-~/.local/bin/fleet-agent -pair-code
-```
-
-There are three ways to add the machine to the app:
-
-- **Paste a setup code**, when you are not at the machine. `~/.local/bin/fleet-agent -pair-code` prints one `fleety://` link. Tap it, or copy it and use "Paste setup code" in the app.
-- **Scan a QR code.** `~/.local/bin/fleet-agent -pair` prints a new setup code as a QR code.
-- **By hand**, with the address and the token from `~/.config/fleet-monitor/token`.
-
-A setup code works once, within 10 minutes, and does not contain the token, so it can go through a chat. A newer code replaces it. Your phone must be on the tailnet.
-
-If a Linux machine runs `ufw`, allow the port on the Tailscale interface only:
-
-```bash
-sudo ufw allow in on tailscale0 to any port 9977 proto tcp comment 'Fleet Monitor'
-```
-
-On a Linux machine without a desktop login, run `loginctl enable-linger` once so the agent starts at boot.
-
-Run the install script again to upgrade. It keeps the token and the log.
+On a MacBook, we have not checked whether the sensor includes the power that charges the battery. If it does, energy that went through the battery is counted twice.
 
 ## Security
 
-- The agent binds only the machine's Tailscale IPv4 address, port 9977. Tailscale encrypts the traffic.
-- Every request needs the machine's own bearer token. The one exception trades a setup code for it: the code is single-use, expires after 10 minutes, is stored only as a hash, and five wrong tries within a minute block all tries. The agent refuses to start if the token file is readable by other users.
-- The API can only read metrics. To replace a token, delete the token file, run the installer again and pair again.
+- The agent listens only on the machine's Tailscale address, never on your local network or the internet. The connection is plain HTTP inside Tailscale's encryption.
+- It can only read. It reports the numbers you see in the app and the names of running processes. Nothing can be run or changed through it.
+- Every request needs a token that is unique to the machine. The app keeps it in the iPhone's Keychain.
+- The setup code is not the token. It works once and expires after 10 minutes.
 
-## Operate
+To replace a machine's token, delete `~/.config/fleet-monitor/token`, run `./install.sh` and pair again.
+
+## If something is wrong
 
 | | Linux | macOS |
 |---|---|---|
 | Logs | `journalctl --user -u fleet-agent` | `~/Library/Logs/fleet-agent.log` |
 | Restart | `systemctl --user restart fleet-agent` | `launchctl kickstart -k gui/$UID/com.sidlakkoju.fleet-agent` |
-| Remove | `deploy/uninstall-linux.sh` | `deploy/uninstall-macos.sh` |
+| Uninstall | `deploy/uninstall-linux.sh` | `deploy/uninstall-macos.sh` |
 
-Restart the agent if a machine's Tailscale IP ever changes.
+Restart the agent if the machine's Tailscale address changes. Uninstalling keeps the token and history unless you add `--purge`.
 
-`FLEET_TOKEN=$(cat <token file>) go run ./cmd/fleetcheck -host <ip> -detail`, run in `agent/`, streams from an agent and then checks that it went idle.
+## Build the app
 
-## Release to TestFlight
+You need a Mac with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
 
-On the Mac with the signing identity: `deploy/testflight.sh <commit on main> --upload`.
+```bash
+cd ios
+xcodegen generate
+open FleetMonitor.xcodeproj
+```
+
+The simulator works right away. For your own iPhone, pick your team under Signing & Capabilities and change the bundle identifier to one of your own. To try the app without an agent, use the mock agent described in [ios/README.md](ios/README.md).
+
+## Run the tests
+
+```bash
+cd agent && go test ./...
+```
+
+For the app, press Cmd-U in Xcode.
+
+## Code
+
+- [`agent/`](agent): the agent
+- [`ios/`](ios): the app, with [notes on how it is built](ios/README.md)
+- [`docs/PROTOCOL.md`](docs/PROTOCOL.md): how the two talk
+- [`deploy/`](deploy): install, uninstall and TestFlight scripts
+
+The project started as "Fleet Monitor", so the code still uses that name.
+
+[MIT license](LICENSE)
