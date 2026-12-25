@@ -21,10 +21,15 @@ if (( ${#keys} != 1 )) || [[ ! -r "$key_dir/issuer-id" ]]; then
   exit 1
 fi
 key_id=${${keys[1]:t:r}#AuthKey_}
+issuer=$(<"$key_dir/issuer-id")
+if [[ -z "$key_id" || -z "$issuer" ]]; then
+  echo "Missing key ID or issuer ID in $key_dir" >&2
+  exit 1
+fi
 auth=(-allowProvisioningUpdates -authenticationKeyPath "${keys[1]}" -authenticationKeyID "$key_id"
-  -authenticationKeyIssuerID "$(<"$key_dir/issuer-id")")
+  -authenticationKeyIssuerID "$issuer")
 
-archive_dir="$HOME/Library/Developer/Xcode/Archives/$(date +%F)"
+archive_dir="$HOME/Library/Developer/Xcode/Archives/$(git show -s --format=%cs "$commit")"
 archive="$archive_dir/FleetMonitor $commit.xcarchive"
 work=$(mktemp -d "$HOME/Library/Caches/fleet-monitor-testflight.XXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -50,6 +55,10 @@ fi
 codesign --verify --deep --strict "$archive/Products/$(plutil -extract ApplicationProperties.ApplicationPath raw "$info")"
 echo "Verified $bundle at $archive"
 [[ ${2:-} == --upload ]] || exit 0
+if [[ $(plutil -p "$info") == *uploadedBuildNumber* ]]; then
+  echo "This archive was already uploaded: $archive" >&2
+  exit 1
+fi
 
 plist="$work/Upload.plist"
 plutil -create xml1 "$plist"
@@ -59,7 +68,8 @@ plutil -insert signingStyle -string automatic "$plist"
 plutil -insert teamID -string P3X24UJSH2 "$plist"
 plutil -insert manageAppVersionAndBuildNumber -bool true "$plist"
 plutil -insert testFlightInternalTestingOnly -bool true "$plist"
-xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$plist" -exportPath "$work/export" "${auth[@]}"
+xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$plist" -exportPath "$work/export" "${auth[@]}" 2>&1 |
+  sed "s/$issuer/<issuer>/g; s/$key_id/<key id>/g"
 python3 - "$info" <<'PY'
 import plistlib, sys
 with open(sys.argv[1], "rb") as f:
