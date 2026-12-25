@@ -14,6 +14,7 @@ struct PasteView: View {
     @State private var text = ""
     @State private var problem: String?
     @FocusState private var isTyping: Bool
+    @ScaledMetric(relativeTo: .body) private var buttonHeight = 50.0
 
     var body: some View {
         Form {
@@ -23,12 +24,8 @@ struct PasteView: View {
                         .font(.subheadline)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                    PasteButton(payloadType: String.self) { items in
-                        let pasted = items.joined(separator: "\n")
-                        Task { @MainActor in read(pasted) }
-                    }
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.large)
+                    PasteControl { read($0) }
+                        .frame(height: buttonHeight)
                     if let problem {
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
                             .font(.footnote)
@@ -97,22 +94,16 @@ struct PairConfirmView: View {
                         Text(pairing.link.address.fullText).font(.system(.body, design: .monospaced))
                     }
                 } footer: {
-                    if let existing {
+                    if isOver {
+                        EmptyView()
+                    } else if let existing {
                         Text("This address is already saved as \(existing.name). Only its token will be replaced.")
                             .foregroundStyle(Theme.caution)
                     } else {
                         Text("Add this machine only if you asked for the setup code yourself.")
                     }
                 }
-                switch pairing.phase {
-                case .failed(let problem):
-                    if problem.canTryAgain { tryAgain }
-                    if problem.needsNewCode {
-                        Section {
-                            Button("Paste new setup code") { model.sheet = .settings(.paste) }
-                        }
-                    }
-                default:
+                if !hasFailed {
                     Section {
                         Button { pairing.start() } label: {
                             HStack {
@@ -125,7 +116,7 @@ struct PairConfirmView: View {
                     }
                 }
             }
-            .navigationTitle(existing == nil ? "Add this machine?" : "Update this machine?")
+            .navigationTitle(isOver ? "Not paired" : existing == nil ? "Add this machine?" : "Update this machine?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.sheet = nil } }
@@ -133,6 +124,14 @@ struct PairConfirmView: View {
         }
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .interactiveDismissDisabled(pairing.phase == .working)
+    }
+
+    private var hasFailed: Bool {
+        if case .failed = pairing.phase { true } else { false }
+    }
+
+    private var isOver: Bool {
+        if case .failed(let problem) = pairing.phase { !problem.canTryAgain } else { false }
     }
 
     private func failure(_ problem: PairingProblem) -> some View {
@@ -149,17 +148,19 @@ struct PairConfirmView: View {
             }
             .font(.subheadline)
             .padding(.vertical, 4)
+            if problem.canTryAgain { tryAgain }
+            if problem.needsNewCode {
+                Button("Paste new setup code") { model.sheet = .settings(.paste) }
+            }
         }
     }
 
     private var tryAgain: some View {
-        Section {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                let left = pairing.retryAt.map { Int($0.timeIntervalSince(context.date).rounded(.up)) } ?? 0
-                Button(left > 0 ? "Try again in \(left) s" : "Try again") { pairing.start() }
-                    .monospacedDigit()
-                    .disabled(left > 0)
-            }
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let left = pairing.retryAt.map { Int($0.timeIntervalSince(context.date).rounded(.up)) } ?? 0
+            Button(left > 0 ? "Try again in \(left) s" : "Try again") { pairing.start() }
+                .monospacedDigit()
+                .disabled(left > 0)
         }
     }
 }
