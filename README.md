@@ -20,7 +20,7 @@ One thing always runs: every 15 seconds the agent logs power, CPU, GPU and memor
 | Linux | CPU package (RAPL counter), NVIDIA GPU (NVML counter) | The rest: 30 W for board, memory, drives and fans, plus 10% power supply loss on everything |
 | Mac | Whole system (SMC sensor `PSTR`), on battery or not | 10% charger loss |
 
-The estimates are the constants at the top of `agent/meter_linux.go` and `agent/meter_darwin.go`. Set them from a plug-in power meter for better totals. Time asleep or switched off is a gap, not zero watts measured. A Mac's energy counts when it is used, not when the battery is charged.
+The estimates are the constants at the top of `agent/meter_linux.go` and `agent/meter_darwin.go`. Set them from a plug-in power meter for better totals. Time asleep or switched off is a gap, not zero watts measured. A Mac's energy should count when it is used, not when the battery is charged. Whether `PSTR` leaves out the charging power has not been checked yet; if it does not, energy that went through the battery counts twice.
 
 On Linux only root can read the CPU counter, so allow the agent's user once:
 

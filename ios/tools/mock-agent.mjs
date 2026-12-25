@@ -171,7 +171,7 @@ function history(kind, range) {
   let series, bars
   if (range === 'day') [series, bars] = [steps(end - 86400, end, 600), steps(end - 86400, end, 3600)]
   else if (range === 'week') [series, bars] = [steps(day(-6), day(1), 3600), days(7, 1)]
-  else if (range === 'month') [series, bars] = [days(30, 4), days(30, 1)]
+  else if (range === 'month') [series, bars] = [days(30, 1), days(30, 1)]
   else if (range === 'year') {
     bars = Array.from({ length: 13 }, (_, i) => month(i - 11))
     series = days(Math.round((day(0) - bars[0]) / 86400) + 1, 1)

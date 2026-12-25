@@ -134,23 +134,22 @@ func edges(name string, now time.Time) (series, bars []int64) {
 		}
 		return out
 	}
-	days := func(count, perDay int) (out []int64) {
-		for i := 1 - count; i < 1; i++ {
-			for part := range perDay {
-				out = append(out, time.Date(y, m, d+i, part*24/perDay, 0, 0, 0, loc).Unix())
-			}
+	days := func(count int) (out []int64) {
+		for i := 1 - count; i <= 1; i++ {
+			out = append(out, time.Date(y, m, d+i, 0, 0, 0, 0, loc).Unix())
 		}
-		return append(out, time.Date(y, m, d+1, 0, 0, 0, 0, loc).Unix())
+		return out
 	}
 	switch name {
 	case "day":
 		end := floor(now.Unix(), 3600) + 3600
 		return steps(end-86400, end, 600), steps(end-86400, end, 3600)
 	case "week":
-		bars = days(7, 1)
+		bars = days(7)
 		return steps(bars[0], bars[7], 3600), bars
 	case "month":
-		return days(30, 4), days(30, 1)
+		bars = days(30)
+		return bars, bars
 	case "year":
 		for i := -11; i <= 1; i++ {
 			bars = append(bars, time.Date(y, m+time.Month(i), 1, 0, 0, 0, 0, loc).Unix())

@@ -53,7 +53,7 @@ The agent logs one reading every 15 seconds, connected or not. `tz` decides wher
 |---|---|---|---|
 | `day` | the last 24 clock hours, this one included | 10 minutes | hour |
 | `week` | 7 days, today included | hour | day |
-| `month` | 30 days, today included | 6 hours | day |
+| `month` | 30 days, today included | day | day |
 | `year` | 12 months, this one included | day | month |
 
 ```jsonc
