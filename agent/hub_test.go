@@ -64,7 +64,7 @@ func TestSamplesOnlyWhileSubscribed(t *testing.T) {
 	t.Parallel()
 	f := &fakeCollector{}
 	h := NewHub(f)
-	srv := httptest.NewServer(Handler(h, testToken))
+	srv := httptest.NewServer(Handler(h, testToken, http.NotFoundHandler()))
 	defer srv.Close()
 
 	time.Sleep(100 * time.Millisecond)
@@ -106,7 +106,7 @@ func TestSamplesOnlyWhileSubscribed(t *testing.T) {
 func TestSilentClientIsDropped(t *testing.T) {
 	t.Parallel()
 	h := NewHub(&fakeCollector{})
-	srv := httptest.NewServer(Handler(h, testToken))
+	srv := httptest.NewServer(Handler(h, testToken, http.NotFoundHandler()))
 	defer srv.Close()
 	c := dial(t, srv.URL, "interval=1000")
 	defer c.CloseNow()
@@ -116,7 +116,7 @@ func TestSilentClientIsDropped(t *testing.T) {
 
 func TestAuth(t *testing.T) {
 	f := &fakeCollector{}
-	h := Handler(NewHub(f), testToken)
+	h := Handler(NewHub(f), testToken, http.NotFoundHandler())
 	for _, auth := range []string{"", testToken, "Bearer ", "Bearer wrong", "Bearer " + testToken + "x"} {
 		for _, path := range []string{"/v1/snapshot", "/v1/stream", "/v1/status", "/"} {
 			r := httptest.NewRequest("GET", path, nil)

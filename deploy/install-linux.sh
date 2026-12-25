@@ -34,7 +34,7 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
   if code=$(curl -s -m 3 -o /dev/null -w '%{http_code}' "http://$ip:$port/v1/status") && [[ $code == 401 ]]; then
     echo "fleet-agent $version is listening on $ip:$port"
     echo "Token file: $conf/token"
-    echo "To add it to the app, run: $bin -pair"
+    echo "To add it to the app, run: $bin -pair-code"
     if systemctl is-active --quiet ufw; then
       echo "ufw is on. Allow the tailnet in once with:"
       echo "  sudo ufw allow in on tailscale0 to any port $port proto tcp comment 'Fleet Monitor'"

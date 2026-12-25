@@ -51,7 +51,7 @@ for _ in {1..40}; do
       code=$(curl -s -m 3 -o /dev/null -w '%{http_code}' "http://$addr/v1/status") && [[ $code == 401 ]]; then
       echo "fleet-agent $version is listening on $addr"
       echo "Token file: $conf/token"
-      echo "To add it to the app, run: $bin -pair"
+      echo "To add it to the app, run: $bin -pair-code"
       exit 0
     fi
   fi

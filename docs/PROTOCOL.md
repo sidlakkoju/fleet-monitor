@@ -1,12 +1,43 @@
 # Agent protocol, version 1
 
-Plain HTTP on the machine's Tailscale IPv4 address, TCP port **9977**. Tailscale (WireGuard) encrypts the traffic. Every request, the WebSocket upgrade included, needs `Authorization: Bearer <token>`; anything else gets `401`. The API is read-only.
+Plain HTTP on the machine's Tailscale IPv4 address, TCP port **9977**. Tailscale (WireGuard) encrypts the traffic. Every request except `POST /v1/pair`, the WebSocket upgrade included, needs `Authorization: Bearer <token>`; anything else gets `401`. The API only reads metrics.
 
 | Route | Purpose |
 |---|---|
 | `GET /v1/snapshot` | One light sample as JSON, for the overview. Takes about 250 ms when the agent was idle. |
 | `GET /v1/stream?detail=0\|1&interval=<ms>` | WebSocket. The server sends one JSON sample per text message. `interval` is 1000 to 10000, default 2000. The client sends nothing. |
 | `GET /v1/status` | `{sampling, clients, detail, samples, agent}`. Never triggers sampling; used to check that the agent went idle. |
+| `POST /v1/pair` | Trades a one-time setup code for the token. See below. |
+
+## Pairing with a setup code
+
+`fleet-agent -pair-code` prints one line and exits:
+
+```
+fleety://pair?host=100.118.120.62&port=9977&code=<16 characters>&name=cachypc
+```
+
+It holds a random one-time secret, never the token. The secret works once, for 10 minutes, and only the newest one counts. Unknown query items must be ignored and `name` may be missing. `code` is lowercase letters and digits; treat it as opaque (1 to 64 characters of `a-z0-9`).
+
+The app shows the name and host, and after the user confirms it sends, without an `Authorization` header:
+
+```
+POST /v1/pair
+Content-Type: application/json
+
+{"code": "<code>"}
+```
+
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | `{"v": 1, "name": "cachypc", "token": "..."}` | Paired. The code is spent, even if the reply gets lost. |
+| 403 | `{"error": "wrong"}` | Unknown code, or a newer one replaced it. |
+| 410 | `{"error": "expired"}` or `{"error": "used"}` | The code was right once. |
+| 429 | `{"error": "slow_down"}` | Five failed tries within a minute. All tries are refused until `Retry-After` seconds have passed. |
+| 400, 415, 500 | `{"error": "..."}` | Malformed request, or the agent could not record the use. |
+| 401 | plain text | An older agent without this route. Update it. |
+
+The QR code of `fleet-agent -pair` is a different link, `fleetmonitor://add?host=..&port=..&name=..&token=..`, which holds the token itself.
 
 ## Lifecycle
 

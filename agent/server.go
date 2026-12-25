@@ -19,8 +19,9 @@ const (
 	pongTimeout = 4 * time.Second // pingEvery + pongTimeout
 )
 
-// Handler serves the read-only API. Every route needs the bearer token.
-func Handler(h *Hub, token string) http.Handler {
+// Handler serves the read-only API. Every route needs the bearer token except
+// pair, which trades a one-time setup code for it.
+func Handler(h *Hub, token string, pair http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/snapshot", func(w http.ResponseWriter, r *http.Request) {
 		s, err := h.Snapshot()
@@ -37,6 +38,10 @@ func Handler(h *Hub, token string) http.Handler {
 
 	want := sha256.Sum256([]byte("Bearer " + token))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/v1/pair" {
+			pair.ServeHTTP(w, r)
+			return
+		}
 		got := sha256.Sum256([]byte(r.Header.Get("Authorization")))
 		if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
 			w.Header().Set("WWW-Authenticate", "Bearer")

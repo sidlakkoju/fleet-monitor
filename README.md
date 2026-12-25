@@ -19,10 +19,14 @@ The machine needs Tailscale, Git and Go. On a Mac it also needs the Command Line
 git clone git@github.com:sidlakkoju/fleet-monitor.git && cd fleet-monitor
 deploy/install-linux.sh      # systemd user service
 deploy/install-macos.sh      # or: launchd agent
-~/.local/bin/fleet-agent -pair
+~/.local/bin/fleet-agent -pair-code
 ```
 
-`-pair` prints a QR code. In the app, open Settings, scan it and confirm. The code contains the machine's token, so do not share a picture of it. You can also type the address and the token from `~/.config/fleet-monitor/token`.
+There are three ways to add the machine to the app:
+
+- **Paste a setup code**, when you are not at the machine. `~/.local/bin/fleet-agent -pair-code` prints one `fleety://` link. Tap it, or copy it and use "Paste setup code" in the app. It works once, within 10 minutes, and does not contain the token, so it can go through a chat. Your phone must be on the tailnet.
+- **Scan a QR code.** `~/.local/bin/fleet-agent -pair` prints one, with a setup code below it. The QR code contains the token, so do not share a picture of it.
+- **By hand**, with the address and the token from `~/.config/fleet-monitor/token`.
 
 If a Linux machine runs `ufw`, allow the port on the Tailscale interface only:
 
@@ -37,7 +41,7 @@ Run the install script again to upgrade. It keeps the token.
 ## Security
 
 - The agent binds only the machine's Tailscale IPv4 address, port 9977. Tailscale encrypts the traffic.
-- Every request needs the machine's own bearer token. The agent refuses to start if the token file is readable by other users.
+- Every request needs the machine's own bearer token. The one exception trades a setup code for it: the code is single-use, expires after 10 minutes, is stored only as a hash, and five wrong tries within a minute block all tries. The agent refuses to start if the token file is readable by other users.
 - The API can only read metrics. To replace a token, delete the token file, run the installer again and pair again.
 
 ## Operate
