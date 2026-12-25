@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -173,6 +174,25 @@ func TestHistoryFileDamage(t *testing.T) {
 	if _, ok := decodeBucket(make([]byte, recordSize)); ok {
 		t.Error("an empty record was accepted")
 	}
+}
+
+// A write that fails around an hour change must not cost any of that hour.
+func TestHistoryDiskFullAtTheHour(t *testing.T) {
+	r, _ := newRecorder(t)
+	start := time.Date(2026, 3, 10, 9, 0, 0, 0, time.UTC)
+	feed(r, start, start.Add(52*time.Minute))
+	good := r.dir
+	r.dir = filepath.Join(good, "missing")
+	feed(r, start.Add(52*time.Minute+sampleEvery), start.Add(63*time.Minute))
+	r.dir = good
+	end := start.Add(70 * time.Minute)
+	feed(r, start.Add(63*time.Minute+sampleEvery), end)
+	hours, _ := readBuckets(r.hoursFile(), 0)
+	if len(hours) != 1 {
+		t.Fatalf("%d hour records, want 1", len(hours))
+	}
+	near(t, "hour", hours[0].Secs, 3600, 16)
+	near(t, "total", ask(t, r, "week", end).Total.Secs, 4200, 1)
 }
 
 func TestHistoryPrunes(t *testing.T) {

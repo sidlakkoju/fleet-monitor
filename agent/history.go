@@ -174,7 +174,7 @@ type Recorder struct {
 	hasLast bool
 	cur     bucket   // the minute being filled
 	pending []bucket // complete minutes not on disk yet
-	hour    int64    // the hour of the last tick
+	hour    int64    // the hour up to which the hours file is complete
 	day     int64    // the day the files were last pruned
 }
 
@@ -211,7 +211,9 @@ func (r *Recorder) tick(now time.Time) {
 	r.at = now
 	r.hasLast = secs > 0 && secs <= maxGap.Seconds()
 
-	if minute := floor(now.Unix(), 60); minute != r.cur.Start {
+	minute := floor(now.Unix(), 60)
+	newMinute := minute != r.cur.Start
+	if newMinute {
 		if r.cur.Secs > 0 {
 			r.pending = append(r.pending, r.cur)
 		}
@@ -221,14 +223,23 @@ func (r *Recorder) tick(now time.Time) {
 		r.last = reading
 		r.cur.record(reading, secs)
 	}
+	if newMinute {
+		r.store(now)
+	}
+}
+
+// store runs once a minute, so a full disk does not fill the journal too.
+func (r *Recorder) store(now time.Time) {
 	hour := floor(now.Unix(), 3600)
-	if len(r.pending) >= flushEvery || (hour != r.hour && len(r.pending) > 0) {
+	if len(r.pending) >= flushEvery || hour != r.hour {
 		r.flush()
 	}
-	if hour != r.hour {
-		r.hour = hour
+	// An hour is rolled up only once, so all its minutes must be on disk.
+	if hour != r.hour && len(r.pending) == 0 {
 		if err := r.rollUp(hour); err != nil {
 			log.Printf("history: %v", err)
+		} else {
+			r.hour = hour
 		}
 	}
 	if day := floor(now.Unix(), 86400); day != r.day {
