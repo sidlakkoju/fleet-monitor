@@ -104,7 +104,7 @@ struct MachineCard: View {
             }
             if let sample = state.sample {
                 VStack(alignment: .leading, spacing: 10) {
-                    WarningList(warnings: sample.warnings)
+                    if !sample.warnings.isEmpty { WarningList(warnings: sample.warnings) }
                     figures(sample)
                 }
                 .opacity(state.isStale ? 0.4 : 1)

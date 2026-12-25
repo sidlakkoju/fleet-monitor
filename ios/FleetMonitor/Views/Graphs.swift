@@ -15,12 +15,17 @@ struct DotGraph: View {
 
     var body: some View {
         Canvas { context, size in
-            let count = 120
-            let pitch = max((size.width * scale / CGFloat(count)).rounded(.down) / scale, 1)
+            let pitch = max((size.width * scale / 120).rounded(.down) / scale, 1)
+            let count = min(Int((size.width + pitch * 0.3) / pitch), Int(TimeSeries.window))
             let dot = max((pitch * scale * 0.7).rounded() / scale, 1 / scale)
             let rows = max(Int(size.height / pitch), 1)
-            let left = size.width - pitch * CGFloat(count)
+            let left = size.width - pitch * CGFloat(count) + pitch - dot
             let values = series.columns(count)
+            var floor = Path()
+            for column in values.indices where values[column] == nil {
+                floor.addRect(CGRect(x: left + CGFloat(column) * pitch, y: hangsDown ? 0 : size.height - pitch, width: dot, height: dot))
+            }
+            context.fill(floor, with: .color(Theme.unlit))
             var layers = [Path](repeating: Path(), count: rows)
             for (column, value) in values.enumerated() {
                 guard let value else { continue }
@@ -152,14 +157,14 @@ struct MeterRow: View {
                         Text(Units.percent(percent))
                     }
                     BlockMeter(percent: percent, color: color, height: 12)
-                    Text(detail.trimmed).foregroundStyle(Theme.dim)
+                    if !detail.isEmpty { Text(detail.trimmed).foregroundStyle(Theme.dim) }
                 }
             } else {
                 HStack(spacing: 8) {
-                    Text(label.rightPad(4)).foregroundStyle(Theme.dim)
+                    Text(label.rightPad(4)).foregroundStyle(Theme.dim).fixedSize()
                     BlockMeter(percent: percent, color: color)
-                    Text(Units.percent(percent))
-                    Text(detail).foregroundStyle(Theme.dim).font(.small)
+                    Text(Units.percent(percent)).fixedSize()
+                    if !detail.isEmpty { Text(detail).foregroundStyle(Theme.dim).font(.small).fixedSize() }
                 }
             }
         }

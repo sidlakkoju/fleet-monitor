@@ -22,9 +22,7 @@ struct DetailView: View {
                     if let sample = state.sample {
                         Group {
                             HostSummary(host: sample.host)
-                            if !sample.warnings.isEmpty {
-                                VStack(spacing: 8) { WarningList(warnings: sample.warnings) }
-                            }
+                            if !sample.warnings.isEmpty { WarningList(warnings: sample.warnings) }
                             ForEach(sections(sample)) { section in
                                 panel(section, sample).id(section)
                             }
@@ -123,7 +121,7 @@ struct Fact: Identifiable {
 
 struct FactGrid: View {
     var facts: [Fact]
-    @ScaledMetric(relativeTo: .footnote) private var width = 92.0
+    @ScaledMetric(relativeTo: .footnote) private var width = 72.0
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) {
@@ -171,7 +169,7 @@ struct CPUPanel: View {
     }
 
     private var facts: [Fact] {
-        var facts = zip(["1 min", "5 min", "15 min"], cpu.load).map { Fact(name: "load \($0)", value: Units.load($1).trimmed) }
+        var facts = zip(["1m", "5m", "15m"], cpu.load).map { Fact(name: "load \($0)", value: Units.load($1).trimmed) }
         if let mhz = cpu.freqMHz { facts.append(Fact(name: "frequency", value: Units.frequency(mhz))) }
         return facts
     }
@@ -206,8 +204,9 @@ struct GPUPanel: View {
         }
         if let c = gpu.tempC { facts.append(Fact(name: "temp", value: Units.celsius(c).trimmed, color: Theme.ramp((c - 40) / 50))) }
         if let watts = gpu.watts {
-            facts.append(Fact(name: gpu.wattsLimit.map { "power of \(Units.fixed($0, 0)) W" } ?? "power", value: Units.watts(watts).trimmed))
+            facts.append(Fact(name: "power", value: Units.watts(watts).trimmed))
         }
+        if let limit = gpu.wattsLimit { facts.append(Fact(name: "limit", value: Units.watts(limit).trimmed)) }
         if let fan = gpu.fanPc { facts.append(Fact(name: "fan", value: Units.percent(fan).trimmed)) }
         return facts
     }
@@ -271,7 +270,7 @@ struct NetworkPanel: View {
     var history: History
 
     var body: some View {
-        Panel(title: "net", note: sample.net.contains(where: \.virtual) ? "total without virtual" : nil, accent: Theme.network) {
+        Panel(title: "net", note: sample.net.contains(where: \.virtual) ? "total excludes virtual" : nil, accent: Theme.network) {
             FlowGraph(up: .init(name: "down", symbol: "arrow.down", series: history[.netDown], color: Theme.network),
                       down: .init(name: "up  ", symbol: "arrow.up", series: history[.netUp], color: Theme.upload))
             RateTable(titles: ("down", "up"), rows: sample.net.map {
@@ -298,6 +297,16 @@ struct RateTable: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if !typeSize.isAccessibilitySize {
+                HStack(spacing: 8) {
+                    Spacer()
+                    Text(titles.0.leftPad(4).rightPad(10))
+                    Text(titles.1.leftPad(4).rightPad(10))
+                }
+                .font(.figure)
+                .foregroundStyle(Theme.dim)
+                .accessibilityHidden(true)
+            }
             ForEach(rows) { row in
                 VStack(alignment: .leading, spacing: 1) {
                     let layout = typeSize.isAccessibilitySize
@@ -447,7 +456,7 @@ struct ProcessPanel: View {
         return layout {
             (Text(process.name).foregroundStyle(Theme.text) + Text("  \(process.user) \(String(process.pid))").foregroundStyle(Theme.dim).font(.small))
                 .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 Text(Units.processCPU(process.cpu) + "%")
                     .foregroundStyle(process.cpu >= 1 ? Theme.ramp(process.cpu / 200) : Theme.dim)
                 Text(Units.bytes(process.mem)).foregroundStyle(state.processKey == .memory ? Theme.text : Theme.dim)

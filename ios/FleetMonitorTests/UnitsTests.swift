@@ -56,7 +56,7 @@ struct TimeSeriesTests {
 
     @Test func dropsOldPointsAndDuplicates() {
         var long = series((0..<400).map { (Double($0), Double($0)) })
-        #expect(long.points.count <= 126)
+        #expect(long.points.count <= 156)
         #expect(!long.columns(120).contains(nil))
         let count = long.points.count
         long.append(5, at: Date(timeIntervalSince1970: 399))

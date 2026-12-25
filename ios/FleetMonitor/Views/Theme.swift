@@ -50,7 +50,7 @@ struct Panel<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
-            .padding(.top, 20)
+            .padding(.top, 26)
             .padding(.bottom, 14)
             .background {
                 RoundedRectangle(cornerRadius: 12)
@@ -85,21 +85,23 @@ struct WarningList: View {
     var warnings: [Warning]
 
     var body: some View {
-        ForEach(warnings) { warning in
-            Label {
-                Text(warning.text).foregroundStyle(Theme.text)
-            } icon: {
-                Image(systemName: warning.level == .critical ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(Theme.color(warning.level))
-            }
-            .font(.system(.footnote, weight: .medium))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.color(warning.level).opacity(0.14), in: .rect(cornerRadius: 8))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel((warning.level == .critical ? "Critical. " : "Warning. ") + warning.text)
+        VStack(spacing: 5) { ForEach(warnings) { row($0) } }
+    }
+
+    private func row(_ warning: Warning) -> some View {
+        Label {
+            Text(warning.text).foregroundStyle(Theme.text)
+        } icon: {
+            Image(systemName: warning.level == .critical ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(Theme.color(warning.level))
         }
+        .font(.system(.footnote, weight: .medium))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.color(warning.level).opacity(0.14), in: .rect(cornerRadius: 8))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel((warning.level == .critical ? "Critical. " : "Warning. ") + warning.text)
     }
 }
 

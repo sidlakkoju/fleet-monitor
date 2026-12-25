@@ -1,7 +1,7 @@
 import Foundation
 
 struct TimeSeries: Equatable, Sendable {
-    static let window = 120.0
+    static let window = 150.0
     static let hold = 5.0
 
     struct Point: Equatable, Sendable {
@@ -27,11 +27,10 @@ struct TimeSeries: Equatable, Sendable {
     func columns(_ count: Int) -> [Double?] {
         var result = [Double?](repeating: nil, count: count)
         guard count > 0, let last = points.last else { return result }
-        let bucket = Self.window / Double(count)
-        let end = Int(last.time / bucket)
+        let end = Int(last.time)
         var previous: (slot: Int, point: Point)?
         for point in points {
-            let slot = Int(point.time / bucket) - end + count - 1
+            let slot = Int(point.time) - end + count - 1
             if let previous, point.time - previous.point.time <= Self.hold {
                 for gap in stride(from: max(previous.slot + 1, 0), to: slot, by: 1) { result[gap] = previous.point.value }
             }
