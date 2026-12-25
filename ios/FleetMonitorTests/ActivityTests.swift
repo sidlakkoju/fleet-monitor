@@ -54,6 +54,34 @@ struct ActivityTests {
         #expect(recorder.calls == ["open", "close", "open"])
     }
 
+    @Test func aSidebarKeepsPollingNextToTheStream() {
+        let recorder = Recorder()
+        let activity = Activity(driver: recorder)
+        activity.update(sceneIsActive: true, screen: .overview, keepsPolling: true)
+        activity.update(sceneIsActive: true, screen: .detail(id), keepsPolling: true)
+        #expect(activity.current == ActivityPlan(polls: true, streams: id))
+        activity.update(sceneIsActive: true, screen: .other, keepsPolling: true)
+        #expect(activity.current == .poll)
+        activity.update(sceneIsActive: true, screen: .detail(id), keepsPolling: true)
+        activity.update(sceneIsActive: false, screen: .detail(id), keepsPolling: true)
+        #expect(activity.current == .idle)
+        #expect(recorder.calls == ["poll", "open", "close", "open", "stop poll", "close"])
+    }
+
+    @Test func historyLoadsBehindASheetOnlyNextToASidebar() {
+        for showsSidebar in [false, true] {
+            let model = FleetModel(vault: MemoryVault([]), showsSidebar: showsSidebar)
+            #expect(!model.historyMayLoad)
+            model.sceneIsActive = true
+            #expect(model.historyMayLoad)
+            model.sheet = .settings(nil)
+            #expect(model.historyMayLoad == showsSidebar)
+            model.sceneIsActive = false
+            model.menuIsOpen = true
+            #expect(!model.historyMayLoad)
+        }
+    }
+
     @Test func restartKeepsIdleIdle() {
         let recorder = Recorder()
         let activity = Activity(driver: recorder)

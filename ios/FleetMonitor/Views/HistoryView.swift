@@ -10,6 +10,7 @@ struct HistoryView: View {
     @State private var store = HistoryStore()
 
     private struct Refresh: Equatable {
+        var machine: Machine.ID?
         var range: HistoryRange
         var isActive: Bool
     }
@@ -41,6 +42,7 @@ struct HistoryView: View {
                         ForEach(HistoryRange.allCases) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
+                    .labelsHidden()
                     problems
                     let entries = entries
                     if entries.isEmpty {
@@ -49,9 +51,9 @@ struct HistoryView: View {
                         ContentUnavailableView("Nothing logged yet", systemImage: "clock",
                                                description: Text("The agent takes a reading every 15 seconds. Come back in a minute."))
                     } else if machineID != nil, let entry = entries.first {
-                        single(entry.history)
+                        PanelColumns { single(entry.history) }
                     } else {
-                        combined(entries)
+                        PanelColumns { combined(entries) }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -68,9 +70,11 @@ struct HistoryView: View {
         }
         .background(Theme.background)
         .navigationTitle(states.first.map { machineID == nil ? "All devices" : $0.machine.name } ?? "History")
+        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: Refresh(range: range, isActive: model.sceneIsActive && model.sheet == nil)) {
-            guard model.sceneIsActive, model.sheet == nil else { return }
+        #endif
+        .task(id: Refresh(machine: machineID, range: range, isActive: model.historyMayLoad)) {
+            guard model.historyMayLoad else { return }
             while !Task.isCancelled {
                 await load()
                 try? await Task.sleep(for: .seconds(60))
@@ -98,25 +102,25 @@ struct HistoryView: View {
     private func single(_ history: EnergyHistory) -> some View {
         let total = history.total
         SummaryPanel(wh: total?.power == nil ? nil : total?.wh, price: price, range: range, facts: facts(history))
-            .id("Summary")
+            .id("Summary").column(0)
         if total?.power != nil {
             EnergyPanel(tracks: history.parts.map { part in
                 HistoryTrack(id: part.id, name: part.name, isEstimate: !part.measured, buckets: history.bars) { $0.power?.wh[part.id] }
             }, color: Theme.part, range: range, span: history.span, price: price)
-            .id("Energy")
+            .id("Energy").column(0)
             LinePanel(title: "power", accent: Theme.sensors, tracks: [HistoryTrack(id: "power", name: "Power", buckets: history.series) { $0.power?.watts }],
                       color: { _ in Theme.partSystem }, range: range, span: history.span, fills: true,
                       average: { _ in total?.power?.watts }, format: { Units.watts($0).trimmed })
-                .id("Power")
+                .id("Power").column(1)
         } else {
             Banner(icon: "bolt.slash", text: "This machine reports no power readings, so only its usage is logged.")
         }
         LinePanel(title: "usage", accent: Theme.cpu, tracks: usage(history), color: Theme.part, range: range, span: history.span, ceiling: 100,
                   average: { id in id == "cpu" ? total?.cpu : id == "gpu" ? total?.gpu : total?.mem },
                   format: { Units.percent($0).trimmed })
-            .id("Usage")
-        if let battery = total?.battery { batteryPanel(battery, total?.secs ?? 0) }
-        if total?.power != nil { SourcePanel(parts: history.parts).id("Sources") }
+            .id("Usage").column(1)
+        if let battery = total?.battery { batteryPanel(battery, total?.secs ?? 0).column(1) }
+        if total?.power != nil { SourcePanel(parts: history.parts).id("Sources").column(0) }
         logNote(history.since)
     }
 
@@ -160,23 +164,23 @@ struct HistoryView: View {
         let colors = Dictionary(uniqueKeysWithValues: entries.map { ($0.id.uuidString, $0.color) })
         let color = { (id: String) in colors[id] ?? Theme.dim }
         SummaryPanel(wh: powered.isEmpty ? nil : powered.reduce(0) { $0 + ($1.history.total?.wh ?? 0) }, price: price, range: range, facts: facts(entries))
-            .id("Summary")
+            .id("Summary").column(0)
         if !powered.isEmpty {
             EnergyPanel(tracks: powered.map { entry in
                 HistoryTrack(id: entry.id.uuidString, name: entry.name, buckets: entry.history.bars) { $0.power == nil ? nil : $0.wh }
             }, color: color, range: range, span: span, price: price)
-            .id("Energy")
+            .id("Energy").column(0)
             LinePanel(title: "power", accent: Theme.sensors, tracks: powered.map { entry in
                 HistoryTrack(id: entry.id.uuidString, name: entry.name, buckets: entry.history.series) { $0.power?.watts }
             }, color: color, range: range, span: span,
                       average: { id in entries.first { $0.id.uuidString == id }?.history.total?.power?.watts }, format: { Units.watts($0).trimmed })
-                .id("Power")
+                .id("Power").column(1)
         }
         LinePanel(title: "cpu", accent: Theme.cpu, tracks: entries.map { entry in
             HistoryTrack(id: entry.id.uuidString, name: entry.name, buckets: entry.history.series) { $0.cpu }
         }, color: color, range: range, span: span, ceiling: 100,
                   average: { id in entries.first { $0.id.uuidString == id }?.history.total?.cpu }, format: { Units.percent($0).trimmed })
-            .id("Usage")
+            .id("Usage").column(1)
         ForEach(entries) { entry in
             HistoryLink(route: .history(entry.id), title: entry.name, detail: entry.history.total.map { total in
                 total.power == nil ? "no power readings" : "\(Units.energy(total.wh)) · \(Units.money(total.wh / 1000 * price))"
@@ -210,21 +214,29 @@ struct HistoryLink: View {
     var route: Route
     var title: String
     var detail: String
+    #if os(macOS)
+    @Environment(FleetModel.self) private var model
+    #endif
 
     var body: some View {
-        NavigationLink(value: route) {
-            HStack(spacing: 10) {
-                Image(systemName: "bolt.fill").foregroundStyle(Theme.battery).accessibilityHidden(true)
-                Text(title).font(.panelTitle).foregroundStyle(Theme.text)
-                Spacer(minLength: 8)
-                Text(detail).font(.small).foregroundStyle(Theme.dim).multilineTextAlignment(.trailing)
-                Image(systemName: "chevron.right").font(.small).foregroundStyle(Theme.dim).accessibilityHidden(true)
-            }
-            .padding(14)
-            .contentShape(.rect)
-            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.battery.opacity(0.45), lineWidth: 1) }
+        #if os(macOS)
+        Button { model.path = [route] } label: { label }.buttonStyle(.plain)
+        #else
+        NavigationLink(value: route) { label }.buttonStyle(.plain)
+        #endif
+    }
+
+    private var label: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "bolt.fill").foregroundStyle(Theme.battery).accessibilityHidden(true)
+            Text(title).font(.panelTitle).foregroundStyle(Theme.text)
+            Spacer(minLength: 8)
+            Text(detail).font(.small).foregroundStyle(Theme.dim).multilineTextAlignment(.trailing)
+            Image(systemName: "chevron.right").font(.small).foregroundStyle(Theme.dim).accessibilityHidden(true)
         }
-        .buttonStyle(.plain)
+        .padding(14)
+        .contentShape(.rect)
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.battery.opacity(0.45), lineWidth: 1) }
     }
 }
 
@@ -234,6 +246,10 @@ private struct SummaryPanel: View {
     var range: HistoryRange
     var facts: [Fact]
     @Environment(FleetModel.self) private var model
+
+    private var priceLabel: some View {
+        Label("$\(price.formatted(.number.precision(.fractionLength(2...4)))) per kWh", systemImage: "pencil").font(.small)
+    }
 
     var body: some View {
         Panel(title: "total", note: range.caption, accent: Theme.battery) {
@@ -249,8 +265,12 @@ private struct SummaryPanel: View {
             }
             FactGrid(facts: facts)
             if wh != nil {
-                Button { model.sheet = .settings(nil) } label: {
-                    Label("$\(price.formatted(.number.precision(.fractionLength(2...4)))) per kWh", systemImage: "pencil").font(.small)
+                Group {
+                    #if os(macOS)
+                    SettingsLink { priceLabel }.buttonStyle(.link)
+                    #else
+                    Button { model.sheet = .settings(nil) } label: { priceLabel }
+                    #endif
                 }
                 .accessibilityHint("Opens Settings to change the price")
             }

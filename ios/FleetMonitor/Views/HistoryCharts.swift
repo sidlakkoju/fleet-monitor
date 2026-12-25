@@ -35,7 +35,7 @@ struct EnergyPanel: View {
                 }
             }
             .historyAxes(range, span)
-            .chartXSelection(value: $selected)
+            .dateSelection($selected)
             .frame(height: height)
             VStack(spacing: 6) {
                 ForEach(tracks) { track in
@@ -81,7 +81,7 @@ struct LinePanel: View {
             }
             .historyAxes(range, span)
             .chartYScale(domain: 0...top)
-            .chartXSelection(value: $selected)
+            .dateSelection($selected)
             .frame(height: height)
             VStack(spacing: 6) {
                 ForEach(tracks) { track in
@@ -136,6 +136,25 @@ private struct KeyRow: View {
 }
 
 private extension View {
+    /// Drag on the iPhone, hover on the Mac.
+    func dateSelection(_ selected: Binding<Date?>) -> some View {
+        #if os(macOS)
+        chartOverlay { chart in
+            GeometryReader { area in
+                Rectangle().fill(.clear).contentShape(.rect).onContinuousHover { phase in
+                    guard case .active(let point) = phase, let frame = chart.plotFrame, area[frame].contains(point) else {
+                        selected.wrappedValue = nil
+                        return
+                    }
+                    selected.wrappedValue = chart.value(atX: point.x - area[frame].minX)
+                }
+            }
+        }
+        #else
+        chartXSelection(value: selected)
+        #endif
+    }
+
     func historyAxes(_ range: HistoryRange, _ span: ClosedRange<Date>) -> some View {
         chartXScale(domain: span)
             .chartXAxis {

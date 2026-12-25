@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct FleetMonitorApp: App {
-    @State private var model = FleetMonitorApp.makeModel()
+    @State private var model = FleetModel.atLaunch()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -15,17 +15,6 @@ struct FleetMonitorApp: App {
         .onChange(of: scenePhase, initial: true) { _, phase in
             model.sceneIsActive = phase == .active
         }
-    }
-
-    private static func makeModel() -> FleetModel {
-        #if DEBUG
-        let debug = DebugLaunch.current
-        let model = FleetModel(vault: debug.machines.map(MemoryVault.init) ?? KeychainVault())
-        debug.apply(to: model)
-        return model
-        #else
-        return FleetModel(vault: KeychainVault())
-        #endif
     }
 }
 

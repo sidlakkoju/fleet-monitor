@@ -9,73 +9,6 @@ struct CommandText: View {
     }
 }
 
-struct PasteView: View {
-    @Environment(FleetModel.self) private var model
-    @State private var text = ""
-    @State private var problem: String?
-    @FocusState private var isTyping: Bool
-    @ScaledMetric(relativeTo: .body) private var buttonHeight = 50.0
-
-    var body: some View {
-        Form {
-            Section {
-                VStack(spacing: 16) {
-                    Text("Copy the message with the setup code, then tap Paste.")
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                    PasteControl { read($0) }
-                        .frame(height: buttonHeight)
-                    if let problem {
-                        Label(problem, systemImage: "exclamationmark.triangle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.critical)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-            }
-            Section {
-                TextField("Setup code", text: $text, prompt: Text(verbatim: "fleety://pair?…"), axis: .vertical)
-                    .font(.system(.body, design: .monospaced))
-                    .lineLimit(2...6)
-                    .keyboardType(.URL)
-                    .textContentType(.none)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .focused($isTyping)
-                Button("Continue") { read(text) }
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            } header: {
-                Text("Or enter it here")
-            }
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("To get a setup code, run this on the machine:")
-                    CommandText()
-                }
-                .font(.footnote)
-                .foregroundStyle(Theme.dim)
-            } footer: {
-                Text("It works once, for 10 minutes.")
-            }
-        }
-        .navigationTitle("Paste setup code")
-        .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: text) { problem = nil }
-    }
-
-    private func read(_ text: String) {
-        isTyping = false
-        do {
-            try model.open(text: text)
-        } catch {
-            problem = error.text
-        }
-    }
-}
-
 struct PairConfirmView: View {
     let pairing: Pairing
     @Environment(FleetModel.self) private var model
@@ -84,7 +17,7 @@ struct PairConfirmView: View {
     var body: some View {
         let existing = model.existing(at: pairing.link.address)
         NavigationStack {
-            List {
+            Form {
                 if case .failed(let problem) = pairing.phase {
                     failure(problem)
                 }
@@ -103,11 +36,12 @@ struct PairConfirmView: View {
                         Text("Add this machine only if you asked for the setup code yourself.")
                     }
                 }
+                #if os(iOS)
                 if !hasFailed {
                     Section {
                         Button { pairing.start() } label: {
                             HStack {
-                                Text(pairing.phase == .working ? "Pairing" : existing == nil ? "Add machine" : "Update machine")
+                                Text(startTitle(existing))
                                 Spacer()
                                 if pairing.phase == .working { ProgressView() }
                             }
@@ -115,15 +49,26 @@ struct PairConfirmView: View {
                         .disabled(pairing.phase != .ready)
                     }
                 }
+                #endif
             }
-            .navigationTitle(isOver ? "Not paired" : existing == nil ? "Add this machine?" : "Update this machine?")
-            .navigationBarTitleDisplayMode(.inline)
+            .screenTitle(isOver ? "Not paired" : existing == nil ? "Add this machine?" : "Update this machine?")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.sheet = nil } }
+                #if os(macOS)
+                if !hasFailed {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(startTitle(existing)) { pairing.start() }.disabled(pairing.phase != .ready)
+                    }
+                }
+                #endif
             }
         }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .dialog(height: hasFailed ? 420 : 260, isLarge: typeSize.isAccessibilitySize)
         .interactiveDismissDisabled(pairing.phase == .working)
+    }
+
+    private func startTitle(_ existing: Machine?) -> String {
+        pairing.phase == .working ? "Pairing" : existing == nil ? "Add machine" : "Update machine"
     }
 
     private var hasFailed: Bool {

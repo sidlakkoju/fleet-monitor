@@ -1,7 +1,7 @@
 import Foundation
 
 enum AgentProblem: Error, Equatable, Sendable {
-    enum Reason: Equatable, Sendable { case noAnswer, refused, unknownName, phoneOffline, dropped }
+    enum Reason: Equatable, Sendable { case noAnswer, refused, unknownName, offline, dropped }
 
     case unreachable(Reason)
     case badToken
@@ -30,7 +30,7 @@ enum AgentProblem: Error, Equatable, Sendable {
         case NSURLErrorTimedOut: self = .unreachable(.noAnswer)
         case NSURLErrorCannotConnectToHost: self = .unreachable(.refused)
         case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed: self = .unreachable(.unknownName)
-        case NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff: self = .unreachable(.phoneOffline)
+        case NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff: self = .unreachable(.offline)
         case NSURLErrorAppTransportSecurityRequiresSecureConnection: self = .blocked
         case NSURLErrorCannotParseResponse, NSURLErrorBadServerResponse: self = .agent("It did not reply like a Fleety agent.")
         default: self = .unreachable(.dropped)
@@ -59,11 +59,11 @@ enum AgentProblem: Error, Equatable, Sendable {
         case .unreachable(.noAnswer): "No answer. The machine may be off or asleep."
         case .unreachable(.refused): "Nothing is listening. The agent may not be running."
         case .unreachable(.unknownName): "Name not found. Check the name and that Tailscale is on."
-        case .unreachable(.phoneOffline): "This iPhone has no connection."
+        case .unreachable(.offline): "This \(Device.name) has no connection."
         case .unreachable(.dropped): "The connection dropped."
         case .badToken: "Check the token for this machine in Settings."
         case .agent(let detail): "The machine answered, but the agent failed. \(detail)"
-        case .blocked: "iOS allows only Tailscale addresses."
+        case .blocked: "\(Device.system) allows only Tailscale addresses."
         }
     }
 

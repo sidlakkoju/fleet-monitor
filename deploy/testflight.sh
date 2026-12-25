@@ -1,6 +1,7 @@
 #!/bin/zsh
-# Build the iOS app from a commit on origin/main. Only --upload sends it to App
-# Store Connect, where the build can go to internal and external testers.
+# Build the iPhone app, or with --mac the Mac app, from a commit on origin/main.
+# Only --upload sends it to App Store Connect, where the build can go to internal
+# and external testers. Both apps belong to the same App Store Connect record.
 #
 # Needs xcodegen, and in the environment:
 #   DEVELOPMENT_TEAM  Apple team ID
@@ -9,10 +10,16 @@
 #                     (default: ~/.config/fleet-monitor/app-store-connect)
 set -euo pipefail
 umask 077
-if [[ $# -lt 1 || $# -gt 2 || ( $# -eq 2 && $2 != --upload ) ]]; then
-  echo "usage: $0 <commit> [--upload]" >&2
-  exit 2
-fi
+usage() { echo "usage: $0 <commit> [--mac] [--upload]" >&2; exit 2 }
+[[ $# -ge 1 && $1 != -* ]] || usage
+scheme=FleetMonitor platform=iOS upload=
+for option in "${@:2}"; do
+  case $option in
+    --mac) scheme=FleetMonitorMac platform=macOS ;;
+    --upload) upload=1 ;;
+    *) usage ;;
+  esac
+done
 team_id=${DEVELOPMENT_TEAM:-}
 [[ -n $team_id ]] || { echo "Set DEVELOPMENT_TEAM to your Apple team ID." >&2; exit 2; }
 root=${0:A:h:h}
@@ -37,7 +44,7 @@ auth=(-allowProvisioningUpdates -authenticationKeyPath "${keys[1]}" -authenticat
   -authenticationKeyIssuerID "$issuer")
 
 archive_dir="$HOME/Library/Developer/Xcode/Archives/$(git show -s --format=%cs "$commit")"
-archive="$archive_dir/FleetMonitor $commit.xcarchive"
+archive="$archive_dir/$scheme $commit.xcarchive"
 work=$(mktemp -d "$HOME/Library/Caches/fleet-monitor-testflight.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
@@ -46,8 +53,8 @@ if [[ ! -d "$archive" ]]; then
   git archive "$commit" ios | tar -xf - -C "$work"
   cd "$work/ios"
   xcodegen generate -q
-  xcodebuild -project FleetMonitor.xcodeproj -scheme FleetMonitor -configuration Release \
-    -destination 'generic/platform=iOS' -derivedDataPath "$work/dd" "${auth[@]}" \
+  xcodebuild -project FleetMonitor.xcodeproj -scheme $scheme -configuration Release \
+    -destination 'generic/platform='$platform -derivedDataPath "$work/dd" "${auth[@]}" \
     -archivePath "$work/FleetMonitor.xcarchive" DEVELOPMENT_TEAM="$team_id" -quiet archive
   mv "$work/FleetMonitor.xcarchive" "$archive"
 fi
@@ -61,7 +68,7 @@ if [[ $team != $team_id || $bundle != com.sidlakkoju.fleetmonitor ]]; then
 fi
 codesign --verify --deep --strict "$archive/Products/$(plutil -extract ApplicationProperties.ApplicationPath raw "$info")"
 echo "Verified $bundle at $archive"
-[[ ${2:-} == --upload ]] || exit 0
+[[ -n $upload ]] || exit 0
 if [[ $(plutil -p "$info") == *uploadedBuildNumber* ]]; then
   echo "This archive was already uploaded: $archive" >&2
   exit 1
@@ -76,7 +83,7 @@ plutil -insert teamID -string "$team_id" "$plist"
 plutil -insert manageAppVersionAndBuildNumber -bool true "$plist"
 xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$plist" -exportPath "$work/export" "${auth[@]}" 2>&1 |
   sed "s/$issuer/<issuer>/g; s/$key_id/<key id>/g"
-python3 - "$info" <<'PY'
+python3 - "$info" "$platform" <<'PY'
 import plistlib, sys
 with open(sys.argv[1], "rb") as f:
     a = plistlib.load(f)
@@ -85,5 +92,5 @@ builds = [e.get("uploadedBuildNumber", "?") for e in a.get("Distributions", [])
 if not builds:
     sys.exit("Xcode recorded no upload. Check App Store Connect before retrying.")
 p = a["ApplicationProperties"]
-print(f"Uploaded {p['CFBundleIdentifier']} {p['CFBundleShortVersionString']} ({builds[-1]})")
+print(f"Uploaded {sys.argv[2]} {p['CFBundleIdentifier']} {p['CFBundleShortVersionString']} ({builds[-1]})")
 PY

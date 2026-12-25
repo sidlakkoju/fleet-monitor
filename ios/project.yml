@@ -3,12 +3,13 @@ options:
   bundleIdPrefix: com.sidlakkoju
   deploymentTarget:
     iOS: "18.0"
+    macOS: "15.0"
   createIntermediateGroups: true
 settings:
   base:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.1"
-    CURRENT_PROJECT_VERSION: "5"
+    CURRENT_PROJECT_VERSION: "6"
     CODE_SIGN_STYLE: Automatic
 targets:
   FleetMonitor:
@@ -63,6 +64,68 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sidlakkoju.fleetmonitor.tests
         GENERATE_INFOPLIST_FILE: YES
+  # The Mac app: the same bundle ID, so both platforms share one App Store record.
+  # It has the shared code from FleetMonitor and its own app, window and menu bar.
+  FleetMonitorMac:
+    type: application
+    platform: macOS
+    productName: Fleety
+    sources:
+      - path: FleetMonitor
+        excludes: # iPhone only
+          - App/FleetMonitorApp.swift
+          - Info.plist
+          - Views/OverviewView.swift
+          - Views/PasteControl.swift
+          - Views/PasteView.swift
+          - Views/ScanView.swift
+          - Views/SettingsView.swift
+      - FleetMonitorMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sidlakkoju.fleetmonitor
+        PRODUCT_NAME: Fleety
+        PRODUCT_MODULE_NAME: FleetMonitor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS: FleetMonitorMac/Fleety.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+    info:
+      path: FleetMonitorMac/Info.plist
+      properties:
+        CFBundleDisplayName: Fleety
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.utilities
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        CFBundleURLTypes:
+          - CFBundleURLName: com.sidlakkoju.fleetmonitor
+            CFBundleTypeRole: Viewer
+            CFBundleURLSchemes:
+              - fleetmonitor
+              - fleety
+        NSAppTransportSecurity:
+          NSExceptionDomains:
+            ts.net:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
+            100.64.0.0/10:
+              NSExceptionAllowsInsecureHTTPLoads: true
+  FleetMonitorMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - FleetMonitorTests
+    dependencies:
+      - target: FleetMonitorMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sidlakkoju.fleetmonitor.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Fleety.app/Contents/MacOS/Fleety
+        BUNDLE_LOADER: $(TEST_HOST)
 schemes:
   FleetMonitor:
     build:
@@ -75,5 +138,18 @@ schemes:
       config: Debug
       targets:
         - FleetMonitorTests
+    archive:
+      config: Release
+  FleetMonitorMac:
+    build:
+      targets:
+        FleetMonitorMac: all
+        FleetMonitorMacTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - FleetMonitorMacTests
     archive:
       config: Release

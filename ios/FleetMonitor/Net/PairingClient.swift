@@ -71,17 +71,17 @@ enum PairingProblem: Error, Equatable, Sendable {
         case .used: "Each setup code works once."
         case .wrong: "The code is wrong, or a newer one replaced it."
         case .slowDown: "The machine takes no setup codes for now."
-        case .unreachable(.phoneOffline): "This iPhone has no connection. The code was not used."
+        case .unreachable(.offline): "This \(Device.name) has no connection. The code was not used."
         case .unreachable(.refused): "Nothing is listening at this address. The agent may not be running. The code was not used."
-        case .unreachable: "Is Tailscale connected on this iPhone? The machine may also be off or asleep. The code was not used."
-        case .blocked: "iOS allows only Tailscale addresses."
+        case .unreachable: "Is Tailscale connected on this \(Device.name)? The machine may also be off or asleep. The code was not used."
+        case .blocked: "\(Device.system) allows only Tailscale addresses."
         case .oldAgent: "The agent on this machine does not know setup codes. Update it first."
         case .refused: "The app and the agent do not understand each other. Update both."
         case .failed: "The machine answered, but could not finish. The code may be used up."
         case .replyLost: "The machine got the request, but its answer did not arrive. The code may be used up."
         case .badReply: "The answer did not look like one from a Fleety agent."
-        case .notSaved: "The machine accepted the code, but this iPhone could not save the token. The code is used up."
-        case .locked: "Unlock the iPhone and try again. The code was not used."
+        case .notSaved: "The machine accepted the code, but this \(Device.name) could not save the token. The code is used up."
+        case .locked: "Unlock the \(Device.name) and try again. The code was not used."
         }
     }
 

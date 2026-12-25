@@ -1,0 +1,65 @@
+import SwiftUI
+
+struct MacSettingsView: View {
+    var body: some View {
+        TabView {
+            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
+            DeviceSettings().tabItem { Label("Devices", systemImage: "desktopcomputer") }
+        }
+        .formStyle(.grouped)
+        .frame(width: 480, height: 380)
+    }
+}
+
+private struct GeneralSettings: View {
+    @AppStorage(MenuBar.key) private var showsMenuBarItem = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Show Fleety in the menu bar", isOn: $showsMenuBarItem)
+            } footer: {
+                Text("Fleety then stays in the menu bar after you close its window. It reads from your machines only while the window or the menu is open.")
+            }
+            PriceSection()
+        }
+    }
+}
+
+private struct DeviceSettings: View {
+    @Environment(FleetModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+    @State private var editing: Machine?
+
+    var body: some View {
+        Form {
+            if let notice = model.vaultNotice {
+                Section { Label(notice, systemImage: "lock") }
+            }
+            Section {
+                ForEach(model.machines) { state in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(state.machine.name)
+                            Text(state.machine.address.text).font(.small).foregroundStyle(Theme.dim)
+                        }
+                        Spacer()
+                        Button("Edit…") { editing = state.machine }
+                    }
+                }
+                HStack {
+                    Button("Paste Setup Code…") { add(.paste) }
+                    Button("Add by Hand…") { add(.add) }
+                }
+            } footer: {
+                Text("Addresses and tokens stay in this Mac's Keychain.")
+            }
+        }
+        .sheet(item: $editing) { MachineForm(machine: $0).dialog(height: 480) }
+    }
+
+    private func add(_ route: SettingsRoute) {
+        openWindow(id: MainWindow.id)
+        model.sheet = .settings(route)
+    }
+}

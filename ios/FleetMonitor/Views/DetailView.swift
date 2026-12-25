@@ -7,6 +7,14 @@ struct DetailView: View {
         case cpu = "CPU", gpu = "GPU", memory = "Memory", disk = "Disk", network = "Network"
         case sensors = "Sensors", battery = "Battery", processes = "Processes"
         var id: String { rawValue }
+
+        /// Where the Mac puts it when there is room for two columns.
+        var column: Int {
+            switch self {
+            case .cpu, .memory, .processes: 0
+            case .gpu, .disk, .network, .sensors, .battery: 1
+            }
+        }
     }
 
     var body: some View {
@@ -22,11 +30,21 @@ struct DetailView: View {
                     if let sample = state.sample {
                         Group {
                             HostSummary(host: sample.host)
+                            #if os(iOS) // the Mac has a switch in the toolbar
                             HistoryLink(route: .history(state.id), title: "history", detail: "energy and usage")
+                            #endif
                             if !sample.warnings.isEmpty { WarningList(warnings: sample.warnings) }
+                            #if os(macOS)
+                            PanelColumns {
+                                ForEach(sections(sample)) { section in
+                                    panel(section, sample).id(section).column(section.column)
+                                }
+                            }
+                            #else
                             ForEach(sections(sample)) { section in
                                 panel(section, sample).id(section)
                             }
+                            #endif
                         }
                         .compositingGroup()
                         .opacity(state.isStale ? 0.5 : 1)
@@ -39,6 +57,7 @@ struct DetailView: View {
                 .padding(.vertical, 8)
             }
             .scrollDismissesKeyboard(.interactively)
+            #if os(iOS)
             .toolbar {
                 if let sample = state.sample {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -50,6 +69,7 @@ struct DetailView: View {
                     }
                 }
             }
+            #endif
             #if DEBUG
             .task {
                 guard let name = DebugLaunch.current.section, let section = Section(rawValue: name) else { return }
@@ -62,7 +82,9 @@ struct DetailView: View {
         }
         .background(Theme.background)
         .navigationTitle(state.machine.name)
+        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 
     private func sections(_ sample: Sample) -> [Section] {
@@ -286,7 +308,7 @@ struct NetworkPanel: View {
             if !virtual.isEmpty {
                 Button(showsVirtual ? "Hide virtual" : "Show \(virtual.count) virtual") { showsVirtual.toggle() }
                     .font(.footnote.weight(.medium))
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: Metrics.target)
             }
         }
     }
@@ -413,18 +435,18 @@ struct ProcessPanel: View {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.dim).accessibilityHidden(true)
                     TextField("Filter by name", text: $filter)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
+                        .textFieldStyle(.plain)
+                        .literalInput()
                         .submitLabel(.done)
                     if !filter.isEmpty {
                         Button("Clear filter", systemImage: "xmark.circle.fill") { filter = "" }
                             .labelStyle(.iconOnly)
                             .foregroundStyle(Theme.dim)
-                            .frame(width: 32, height: 44)
+                            .frame(width: 32, height: Metrics.target)
                     }
                 }
                 .padding(.horizontal, 10)
-                .frame(minHeight: 44)
+                .frame(minHeight: Metrics.target)
                 .background(Theme.unlit, in: .rect(cornerRadius: 8))
                 sortButton("cpu", .cpu)
                 sortButton("mem", .memory)
@@ -442,7 +464,7 @@ struct ProcessPanel: View {
             if rows.count > Self.short {
                 Button(showsAll ? "Show fewer" : "Show all \(rows.count)") { showsAll.toggle() }
                     .font(.footnote.weight(.medium))
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: Metrics.target)
             }
         }
     }
@@ -453,7 +475,7 @@ struct ProcessPanel: View {
             Text(title)
                 .font(isOn ? .figureBold : .figure)
                 .foregroundStyle(isOn ? Color.black : Theme.text)
-                .frame(minWidth: 48, minHeight: 44)
+                .frame(minWidth: 48, minHeight: Metrics.target)
                 .background(isOn ? Theme.processes : Theme.unlit, in: .rect(cornerRadius: 8))
         }
         .buttonStyle(.plain)

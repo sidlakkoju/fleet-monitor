@@ -54,10 +54,17 @@ enum Theme {
 }
 
 extension Font {
+    #if os(macOS) // where the text styles are smaller
+    static let figure = Font.system(size: 12, design: .monospaced)
+    static let figureBold = Font.system(size: 12, weight: .semibold, design: .monospaced)
+    static let small = Font.system(size: 11, design: .monospaced)
+    static let panelTitle = Font.system(size: 13, weight: .semibold, design: .monospaced)
+    #else
     static let figure = Font.system(.footnote, design: .monospaced)
     static let figureBold = Font.system(.footnote, design: .monospaced, weight: .semibold)
     static let small = Font.system(.caption, design: .monospaced)
     static let panelTitle = Font.system(.subheadline, design: .monospaced, weight: .semibold)
+    #endif
 }
 
 struct Panel<Content: View>: View {
