@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import Testing
 @testable import FleetMonitor
 
@@ -194,8 +195,18 @@ struct ProblemTests {
 }
 
 struct VaultTests {
-    @Test func roundTripInTheKeychain() throws {
-        let vault = KeychainVault(service: "com.sidlakkoju.fleetmonitor.tests.\(UUID().uuidString)")
+    private static let vault = KeychainVault(service: "com.sidlakkoju.fleetmonitor.tests.\(UUID().uuidString)")
+
+    /// A Mac build without a team, signed to run locally, has no access to the data protection keychain.
+    private static var hasKeychain: Bool {
+        #if os(macOS)
+        do { _ = try vault.load() } catch { return (error as? VaultError)?.status != errSecMissingEntitlement }
+        #endif
+        return true
+    }
+
+    @Test(.enabled(if: hasKeychain, "needs a build signed by a team")) func roundTripInTheKeychain() throws {
+        let vault = Self.vault
         #expect(try vault.load().isEmpty)
         let machines = [
             Machine(name: "b", address: try MachineAddress(host: "box"), token: "one"),

@@ -20,6 +20,14 @@ The data in these screenshots is made up.
 
 [Join the TestFlight beta](https://testflight.apple.com/join/97t2N8fF). The link starts working once Apple has approved the beta. You need an iPhone with iOS 18 or later. You can also [build it yourself](#build-the-app).
 
+### Mac app
+
+There is also a native Mac app, for macOS 15 or later: the same live view and history, with your machines in a sidebar and their CPU and memory in the menu bar. It has no camera scanning, so copy the `fleety://` link from step 2 below and choose File > Paste Setup Code, or just open the link.
+
+<img src="docs/screenshots/mac.png" width="92%" alt="The Mac app with two machines in the sidebar and the live view of one">
+
+It is not on TestFlight yet. To build it, choose the FleetMonitorMac scheme [in Xcode](#build-the-app) and pick your team, which the Keychain needs.
+
 ## Set up a machine
 
 You need Tailscale on the machine and on your phone, signed in to the same tailnet, and [Go](https://go.dev/dl/) 1.21 or later and Git on the machine. A Mac also needs the Command Line Tools (`xcode-select --install`).
