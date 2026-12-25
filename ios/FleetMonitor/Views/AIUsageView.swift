@@ -97,7 +97,15 @@ private struct AIAccountPanel: View {
                     .accessibilityElement(children: .combine)
                 }
                 .opacity(account.isStale(at: now) ? 0.5 : 1)
-                if !facts.isEmpty { FactGrid(facts: facts) }
+                ForEach(facts) { fact in
+                    HStack {
+                        Text(fact.name).foregroundStyle(Theme.dim)
+                        Spacer(minLength: 8)
+                        Text(fact.value).foregroundStyle(Theme.text)
+                    }
+                    .font(.figure)
+                    .accessibilityElement(children: .combine)
+                }
                 Text(source(now)).font(.small).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -158,9 +166,10 @@ struct AIUsageRows: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let rows = rows(at: context.date)
             let width = rows.map(\.label.count).max() ?? 0
+            let resetWidth = rows.map(\.reset.count).max() ?? 0
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(rows) { row in
-                    MeterRow(label: row.label.rightPad(width), percent: row.used, detail: row.reset.leftPad(6), spoken: row.label + " limit, time to reset")
+                    MeterRow(label: row.label.rightPad(width), percent: row.used, detail: row.reset.leftPad(resetWidth), spoken: row.label + " limit, time to reset")
                         .opacity(row.isStale ? 0.5 : 1)
                 }
             }
