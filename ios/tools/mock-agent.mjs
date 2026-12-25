@@ -1,0 +1,253 @@
+import http from 'node:http'
+import crypto from 'node:crypto'
+
+const TOKEN = process.env.MOCK_TOKEN ?? 'mock-token-not-secret-0123456789abcdef'
+const BASE = Number(process.env.MOCK_PORT ?? 19977)
+const CONTROL = Number(process.env.MOCK_CONTROL_PORT ?? 19970)
+const GiB = 2 ** 30
+const MiB = 2 ** 20
+const started = Date.now()
+
+const log = (name, text) => console.log(`${new Date().toISOString().slice(11, 23)} ${name.padEnd(8)} ${text}`)
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+const wave = (t, period, phase = 0) => (Math.sin((t / period) * 2 * Math.PI + phase) + 1) / 2
+const jitter = amount => (Math.random() - 0.5) * 2 * amount
+const round = (v, d = 1) => Number(v.toFixed(d))
+const seconds = () => (Date.now() - started) / 1000
+
+function cores(count, t, base) {
+  return Array.from({ length: count }, (_, i) =>
+    round(clamp(base * 100 * (0.35 + 1.3 * wave(t, 9 + (i % 5) * 4, i * 1.7)) + jitter(9), 0, 100)))
+}
+
+const mean = list => list.reduce((a, b) => a + b, 0) / list.length
+
+const procNames = {
+  linux: ['godot', 'firefox', 'node', 'plasmashell', 'kwin_wayland', 'claude', 'pipewire', 'postgres', 'rustc', 'cargo',
+    'sshd', 'tailscaled', 'systemd', 'Xwayland', 'fleet-agent', 'docker', 'containerd', 'python3', 'code', 'electron',
+    'baloo_file', 'NetworkManager', 'dbus-broker', 'bluetoothd', 'cupsd', 'steam', 'steamwebhelper', 'gamescope', 'zsh',
+    'nvidia-persistenced', 'kworker/12:1-events', 'journald', 'udevd', 'polkitd', 'wireplumber', 'krunner', 'konsole',
+    'fish', 'btop', 'mpv'],
+  mac: ['WindowServer', 'Xcode', 'Simulator', 'claude', 'node', 'Google Chrome Helper (Renderer)', 'kernel_task', 'mds_stores',
+    'Finder', 'Safari', 'com.apple.WebKit.WebContent', 'SourceKitService', 'swift-frontend', 'tailscaled', 'launchd',
+    'coreaudiod', 'bluetoothd', 'Terminal', 'zsh', 'Dock', 'fleet-agent', 'Spotlight', 'photoanalysisd', 'cloudd',
+    'Messages', 'Mail', 'Music', 'trustd', 'logd', 'fseventsd', 'corespotlightd', 'sharingd', 'rapportd', 'cfprefsd',
+    'distnoted', 'SystemUIServer'],
+}
+
+const procs = (kind, t, total) => ({
+  total: total + Math.round(jitter(4)),
+  top: procNames[kind].map((name, i) => ({
+    pid: 400 + i * 1373 % 98000,
+    name,
+    user: i % 6 === 0 ? 'root' : 'sid',
+    cpu: round(clamp((i === 0 ? 143 : 64 / (i + 1)) * (0.6 + 0.8 * wave(t, 11 + i, i)) + jitter(1), 0, 2400)),
+    mem: Math.round((i % 7 === 1 ? 2.6 : 5 / (i + 6)) * GiB * (0.97 + 0.06 * wave(t, 40, i))),
+  })),
+})
+
+function linux(detail) {
+  const t = seconds()
+  const list = cores(24, t, 0.12 + 0.55 * wave(t, 70) ** 2)
+  const sample = {
+    v: 1, ts: Date.now(), detail,
+    host: { name: 'cachypc', os: 'linux', osName: 'CachyOS', kernel: '7.3.8-1-cachyos', cpuModel: 'Intel Core Ultra 9 285', uptime: 1123200 + Math.floor(t), agent: 'mock' },
+    cpu: { total: round(mean(list)), cores: list, freqMHz: Math.round(2400 + 2600 * wave(t, 30)), load: [round(4 + 6 * wave(t, 70), 2), 5.31, 3.98] },
+    mem: { total: 64 * GiB, used: Math.round((21 + 7 * wave(t, 90)) * GiB), available: Math.round((40 - 7 * wave(t, 90)) * GiB), cached: 14 * GiB, swapTotal: 16 * GiB, swapUsed: Math.round(0.4 * GiB) },
+    disks: [
+      { mount: '/', device: '/dev/nvme0n1p2', fs: 'btrfs', total: 931 * GiB, used: 402 * GiB, free: 529 * GiB },
+      { mount: '/boot', device: '/dev/nvme0n1p1', fs: 'vfat', total: 2 * GiB, used: Math.round(0.31 * GiB), free: Math.round(1.69 * GiB) },
+      { mount: '/mnt/windows', device: '/dev/nvme1n1p3', fs: 'ntfs3', total: 1862 * GiB, used: 1794 * GiB, free: 68 * GiB },
+    ],
+    diskIO: [
+      { device: 'nvme0n1', read: Math.round(180 * MiB * wave(t, 21) ** 4), write: Math.round(95 * MiB * wave(t, 14, 1) ** 4) },
+      { device: 'nvme1n1', read: 0, write: Math.round(3 * MiB * wave(t, 33) ** 6) },
+    ],
+    net: [
+      { name: 'enp130s0', rx: Math.round(42 * MiB * wave(t, 26) ** 3 + 9000), tx: Math.round(6 * MiB * wave(t, 17, 2) ** 3 + 4000), rxTotal: 812 * GiB, txTotal: 96 * GiB, virtual: false },
+      { name: 'wlan0', rx: 0, tx: 0, rxTotal: 0, txTotal: 0, virtual: false },
+      { name: 'tailscale0', rx: Math.round(400 * 1024 * wave(t, 12)), tx: Math.round(900 * 1024 * wave(t, 9)), rxTotal: 9 * GiB, txTotal: 21 * GiB, virtual: true },
+      { name: 'docker0', rx: 0, tx: 0, rxTotal: 120 * MiB, txTotal: 88 * MiB, virtual: true },
+    ],
+    somethingNew: { ignored: true },
+  }
+  if (detail) {
+    sample.gpus = [{ name: 'NVIDIA GeForce RTX 5080', util: round(clamp(100 * wave(t, 45) ** 2 + jitter(6), 0, 100)), memUsed: Math.round((3 + 6 * wave(t, 80)) * GiB), memTotal: 16 * GiB, unified: false, tempC: Math.round(38 + 30 * wave(t, 90)), watts: round(40 + 250 * wave(t, 45) ** 2), wattsLimit: 360, fanPc: Math.round(45 * wave(t, 90)), clockMHz: Math.round(600 + 2000 * wave(t, 45)) }]
+    sample.temps = [{ label: 'CPU package', c: round(46 + 38 * wave(t, 70)) }, { label: 'NVMe Samsung 9100 PRO', c: 47.9 }, { label: 'NVMe WD_BLACK SN850X', c: 41.2 }, { label: 'Wi-Fi', c: 39 }, { label: 'DIMM 1', c: 44.5 }, { label: 'DIMM 2', c: 45.3 }]
+    sample.fans = [{ label: 'CPU fan', rpm: Math.round(900 + 900 * wave(t, 70)) }, { label: 'Chassis fan', rpm: 742 }, { label: 'Pump', rpm: 2810 }]
+    sample.procs = procs('linux', t, 612)
+  }
+  return sample
+}
+
+function mac(detail) {
+  const t = seconds()
+  const list = cores(10, t, 0.1 + 0.4 * wave(t, 50) ** 2)
+  const sample = {
+    v: 1, ts: Date.now(), detail,
+    host: { name: 'macbook-pro', os: 'darwin', osName: 'macOS 27.2', kernel: '27.2.0', cpuModel: 'Apple M1 Pro', uptime: 187000 + Math.floor(t), agent: 'mock' },
+    cpu: { total: round(mean(list)), cores: list, load: [round(14 + 3 * wave(t, 60), 2), 9.02, 6.4] },
+    mem: { total: 16 * GiB, used: Math.round((14.4 + 0.5 * wave(t, 35)) * GiB), available: Math.round((1.3 - 0.5 * wave(t, 35)) * GiB), cached: Math.round(2.1 * GiB), swapTotal: 4 * GiB, swapUsed: Math.round((2.4 + 0.6 * wave(t, 100)) * GiB) },
+    disks: [{ mount: '/', device: '/dev/disk3s1', fs: 'apfs', total: Math.round(460.4 * GiB), used: Math.round(436.1 * GiB), free: Math.round(24.3 * GiB) }],
+    diskIO: [{ device: 'disk0', read: Math.round(60 * MiB * wave(t, 19) ** 5), write: Math.round(110 * MiB * wave(t, 23, 2) ** 5) }],
+    net: [
+      { name: 'en0', rx: Math.round(4 * MiB * wave(t, 22) ** 3 + 2000), tx: Math.round(900 * 1024 * wave(t, 15) ** 3 + 1200), rxTotal: 44 * GiB, txTotal: 12 * GiB, virtual: false },
+      { name: 'utun4', rx: 82000, tx: 41000, rxTotal: 2 * GiB, txTotal: GiB, virtual: true },
+    ],
+    battery: { percent: Math.max(5, 18 - Math.floor(t / 300)), state: 'discharging', minutes: 41, watts: round(17 + 6 * wave(t, 30)), cycles: 312, healthPc: 86 },
+  }
+  if (detail) {
+    sample.gpus = [{ name: 'Apple M1 Pro', util: round(100 * wave(t, 33) ** 3), memUsed: Math.round((0.9 + 0.7 * wave(t, 60)) * GiB), unified: true, watts: round(1 + 11 * wave(t, 33) ** 3) }]
+    sample.temps = [{ label: 'CPU', c: round(52 + 30 * wave(t, 50)) }, { label: 'GPU', c: round(48 + 20 * wave(t, 33)) }, { label: 'Battery', c: 33.4 }]
+    sample.fans = [{ label: 'Left', rpm: Math.round(1300 + 2000 * wave(t, 50)) }, { label: 'Right', rpm: Math.round(1400 + 2000 * wave(t, 50)) }]
+    sample.procs = procs('mac', t, 803)
+  }
+  return sample
+}
+
+function frame(opcode, payload = Buffer.alloc(0)) {
+  const n = payload.length
+  const head = n < 126 ? Buffer.from([0x80 | opcode, n]) : n < 65536 ? Buffer.from([0x80 | opcode, 126, n >> 8, n & 255]) : Buffer.alloc(10)
+  if (n >= 65536) {
+    head[0] = 0x80 | opcode
+    head[1] = 127
+    head.writeBigUInt64BE(BigInt(n), 2)
+  }
+  return Buffer.concat([head, payload])
+}
+
+function readFrames(buffer, onFrame) {
+  while (buffer.length >= 2) {
+    const masked = (buffer[1] & 0x80) !== 0
+    let length = buffer[1] & 0x7f
+    let at = 2
+    if (length === 126) {
+      if (buffer.length < 4) break
+      length = buffer.readUInt16BE(2)
+      at = 4
+    } else if (length === 127) {
+      if (buffer.length < 10) break
+      length = Number(buffer.readBigUInt64BE(2))
+      at = 10
+    }
+    const end = at + (masked ? 4 : 0) + length
+    if (buffer.length < end) break
+    const mask = masked ? buffer.subarray(at, at + 4) : null
+    const body = Buffer.from(buffer.subarray(end - length, end))
+    if (mask) for (let i = 0; i < body.length; i++) body[i] ^= mask[i % 4]
+    onFrame(buffer[0] & 0x0f, body)
+    buffer = buffer.subarray(end)
+  }
+  return buffer
+}
+
+class Machine {
+  constructor(name, port, build) {
+    Object.assign(this, { name, port, build, mode: 'up', streams: new Set(), snapshots: 0, streamSamples: 0, sockets: new Set() })
+    this.server = http.createServer((req, res) => this.request(req, res))
+    this.server.on('upgrade', (req, socket) => this.upgrade(req, socket))
+    this.server.on('connection', socket => {
+      this.sockets.add(socket)
+      socket.on('close', () => this.sockets.delete(socket))
+    })
+    this.listen()
+  }
+
+  listen() {
+    this.server.listen(this.port, '127.0.0.1', () => log(this.name, `listening on 127.0.0.1:${this.port}`))
+  }
+
+  setMode(mode) {
+    if (mode === this.mode) return
+    const wasDown = this.mode === 'down'
+    this.mode = mode
+    log(this.name, `mode ${mode}`)
+    if (mode === 'down') {
+      this.server.close()
+      for (const socket of this.sockets) socket.destroy()
+    } else if (wasDown) this.listen()
+  }
+
+  allowed(req) {
+    return req.headers.authorization === `Bearer ${TOKEN}`
+  }
+
+  request(req, res) {
+    const url = new URL(req.url, 'http://mock')
+    const reply = (code, body) => {
+      res.writeHead(code, { 'content-type': typeof body === 'string' ? 'text/plain' : 'application/json', 'cache-control': 'no-store' })
+      res.end(typeof body === 'string' ? body : JSON.stringify(body))
+    }
+    if (!this.allowed(req)) {
+      log(this.name, `401 ${url.pathname}`)
+      return reply(401, 'unauthorized\n')
+    }
+    if (url.pathname === '/v1/status') return reply(200, { sampling: this.streams.size > 0, clients: this.streams.size, detail: [...this.streams].some(s => s.detail), samples: this.streamSamples + this.snapshots, agent: 'mock' })
+    if (url.pathname !== '/v1/snapshot') return reply(404, 'not found\n')
+    this.snapshots++
+    log(this.name, `snapshot #${this.snapshots} (${this.mode})`)
+    if (this.mode === 'error') return reply(500, 'collect failed\n')
+    if (this.mode === 'garbage') return reply(200, 'hello')
+    if (this.mode === 'hang') return
+    setTimeout(() => reply(200, this.build(false)), 60)
+  }
+
+  upgrade(req, socket) {
+    const url = new URL(req.url, 'http://mock')
+    if (!this.allowed(req) || url.pathname !== '/v1/stream' || this.mode === 'error') {
+      const line = this.allowed(req) ? '500 Internal Server Error' : '401 Unauthorized'
+      log(this.name, `stream refused: ${line}`)
+      return socket.end(`HTTP/1.1 ${line}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`)
+    }
+    const detail = url.searchParams.get('detail') === '1'
+    const interval = clamp(Number(url.searchParams.get('interval')) || 2000, 1000, 10000)
+    const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`)
+    const stream = { detail, opened: Date.now(), sent: 0, how: 'socket dropped' }
+    this.streams.add(stream)
+    log(this.name, `stream OPEN detail=${detail} interval=${interval} (open: ${this.streams.size})`)
+    const push = () => {
+      if (this.mode === 'hang') return
+      stream.sent++
+      this.streamSamples++
+      socket.write(frame(1, Buffer.from(JSON.stringify(this.build(detail)))))
+    }
+    push()
+    const timer = setInterval(push, interval)
+    let lastPong = Date.now()
+    const ping = setInterval(() => {
+      if (Date.now() - lastPong > 9500) {
+        stream.how = 'no pong'
+        return socket.destroy()
+      }
+      socket.write(frame(9))
+    }, 5000)
+    let pending = Buffer.alloc(0)
+    socket.on('data', chunk => {
+      pending = readFrames(Buffer.concat([pending, chunk]), (opcode, body) => {
+        if (opcode === 10) lastPong = Date.now()
+        if (opcode === 8) {
+          stream.how = `close frame ${body.length >= 2 ? body.readUInt16BE(0) : 'without code'}`
+          socket.end(frame(8, body.subarray(0, 2)))
+        }
+      })
+    })
+    socket.on('error', () => {})
+    socket.on('close', () => {
+      clearInterval(timer)
+      clearInterval(ping)
+      if (!this.streams.delete(stream)) return
+      log(this.name, `stream CLOSED by ${stream.how} after ${((Date.now() - stream.opened) / 1000).toFixed(1)}s, ${stream.sent} samples (open: ${this.streams.size})`)
+    })
+  }
+}
+
+const machines = { linux: new Machine('linux', BASE, linux), mac: new Machine('mac', BASE + 1, mac) }
+
+http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://mock')
+  const machine = machines[url.searchParams.get('machine')]
+  const mode = url.searchParams.get('mode')
+  if (machine && ['up', 'down', 'error', 'garbage', 'hang'].includes(mode)) machine.setMode(mode)
+  res.end(JSON.stringify(Object.fromEntries(Object.entries(machines).map(([k, m]) => [k, { mode: m.mode, streams: m.streams.size, snapshots: m.snapshots }]))) + '\n')
+}).listen(CONTROL, '127.0.0.1', () => log('control', `http://127.0.0.1:${CONTROL}/?machine=linux|mac&mode=up|down|error|garbage|hang`))

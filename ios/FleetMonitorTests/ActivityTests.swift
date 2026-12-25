@@ -1,0 +1,148 @@
+import Foundation
+import Testing
+@testable import FleetMonitor
+
+@MainActor
+private final class Recorder: ActivityDriver {
+    var calls: [String] = []
+    func startPolling() { calls.append("poll") }
+    func stopPolling() { calls.append("stop poll") }
+    func openStream(_ id: Machine.ID) { calls.append("open") }
+    func closeStream() { calls.append("close") }
+}
+
+@MainActor
+struct ActivityTests {
+    private let id = UUID()
+
+    @Test func plans() {
+        #expect(ActivityPlan.plan(sceneIsActive: true, screen: .overview) == .poll)
+        #expect(ActivityPlan.plan(sceneIsActive: true, screen: .detail(id)) == .stream(id))
+        #expect(ActivityPlan.plan(sceneIsActive: true, screen: .other) == .idle)
+        for screen in [Screen.overview, .detail(id), .other] {
+            #expect(ActivityPlan.plan(sceneIsActive: false, screen: screen) == .idle)
+        }
+    }
+
+    @Test func overviewToDetailStopsPollingFirst() {
+        let recorder = Recorder()
+        let activity = Activity(driver: recorder)
+        activity.update(sceneIsActive: false, screen: .overview)
+        activity.update(sceneIsActive: true, screen: .overview)
+        activity.update(sceneIsActive: true, screen: .overview)
+        activity.update(sceneIsActive: true, screen: .detail(id))
+        activity.update(sceneIsActive: true, screen: .overview)
+        #expect(recorder.calls == ["poll", "stop poll", "open", "close", "poll"])
+    }
+
+    @Test func backgroundStopsAndForegroundResumes() {
+        let recorder = Recorder()
+        let activity = Activity(driver: recorder)
+        activity.update(sceneIsActive: true, screen: .detail(id))
+        activity.update(sceneIsActive: false, screen: .detail(id))
+        activity.update(sceneIsActive: false, screen: .detail(id))
+        #expect(activity.current == .idle)
+        activity.update(sceneIsActive: true, screen: .detail(id))
+        #expect(recorder.calls == ["open", "close", "open"])
+    }
+
+    @Test func anotherMachineReplacesTheStream() {
+        let recorder = Recorder()
+        let activity = Activity(driver: recorder)
+        activity.update(sceneIsActive: true, screen: .detail(id))
+        activity.update(sceneIsActive: true, screen: .detail(UUID()))
+        #expect(recorder.calls == ["open", "close", "open"])
+    }
+
+    @Test func restartKeepsIdleIdle() {
+        let recorder = Recorder()
+        let activity = Activity(driver: recorder)
+        activity.restart()
+        #expect(recorder.calls.isEmpty)
+        activity.update(sceneIsActive: true, screen: .overview)
+        activity.restart()
+        #expect(recorder.calls == ["poll", "stop poll", "poll"])
+    }
+
+    @Test func modelScreenFollowsPathAndSheet() throws {
+        let machine = Machine(name: "box", address: try MachineAddress(host: "127.0.0.1", port: 1), token: "t")
+        let model = FleetModel(vault: MemoryVault([machine]))
+        #expect(model.screen == .overview)
+        model.path = [machine.id]
+        #expect(model.screen == .detail(machine.id))
+        model.sheet = .settings(nil)
+        #expect(model.screen == .other)
+        model.sheet = nil
+        model.delete([machine.id])
+        #expect(model.screen == .overview)
+    }
+
+    @Test func backoffDoublesToALimit() {
+        var backoff = Backoff(base: 5, limit: 30)
+        #expect((0..<5).map { _ in backoff.fail() } == [5, 10, 20, 30, 30])
+        backoff.reset()
+        #expect(backoff.fail() == 5)
+    }
+}
+
+@MainActor
+struct PollerTests {
+    @MainActor private final class Counter {
+        var started = 0, running = 0, overlapped = false
+        func fetch() async -> Bool {
+            started += 1
+            running += 1
+            if running > 1 { overlapped = true }
+            try? await Task.sleep(for: .milliseconds(30))
+            running -= 1
+            return true
+        }
+    }
+
+    @Test func refreshWaitsAndNeverOverlapsAndStopStops() async {
+        let counter = Counter()
+        let poller = SnapshotPoller(interval: .seconds(60)) { await counter.fetch() }
+        poller.start()
+        await poller.refresh()
+        #expect(counter.started == 1)
+        async let a: Void = poller.refresh()
+        async let b: Void = poller.refresh()
+        _ = await (a, b)
+        #expect(counter.started == 2)
+        #expect(!counter.overlapped)
+        poller.stop()
+        await poller.refresh()
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(counter.started == 2)
+    }
+}
+
+struct ProblemTests {
+    @Test func wording() {
+        #expect(AgentProblem(status: 200) == nil)
+        #expect(AgentProblem(status: 401) == .badToken)
+        #expect(AgentProblem(status: 500)?.isUnreachable == false)
+        #expect(AgentProblem(URLError(.timedOut)) == .unreachable(.noAnswer))
+        #expect(AgentProblem(URLError(.cannotConnectToHost)) == .unreachable(.refused))
+        #expect(AgentProblem(URLError(.cannotFindHost)) == .unreachable(.unknownName))
+        let response = HTTPURLResponse(url: URL(string: "http://box")!, statusCode: 401, httpVersion: nil, headerFields: nil)
+        #expect(AgentProblem(URLError(.badServerResponse), response: response) == .badToken)
+    }
+}
+
+struct VaultTests {
+    @Test func roundTripInTheKeychain() throws {
+        let vault = KeychainVault(service: "com.sidlakkoju.fleetmonitor.tests.\(UUID().uuidString)")
+        #expect(try vault.load().isEmpty)
+        let machines = [
+            Machine(name: "b", address: try MachineAddress(host: "box"), token: "one"),
+            Machine(name: "a", address: try MachineAddress(host: "100.64.1.2", port: 81), token: "two"),
+        ]
+        try vault.save(machines)
+        #expect(try vault.load() == machines)
+        try vault.save(machines.reversed())
+        #expect(try vault.load() == machines.reversed())
+        try vault.save([])
+        #expect(try vault.load().isEmpty)
+    }
+}

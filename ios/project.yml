@@ -1,0 +1,79 @@
+name: FleetMonitor
+options:
+  bundleIdPrefix: com.sidlakkoju
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: P3X24UJSH2
+    CODE_SIGN_STYLE: Automatic
+targets:
+  FleetMonitor:
+    type: application
+    platform: iOS
+    sources:
+      - FleetMonitor
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sidlakkoju.fleetmonitor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: FleetMonitor/Info.plist
+      properties:
+        CFBundleDisplayName: Fleet
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: Background
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        NSCameraUsageDescription: Scan the setup QR code of a machine.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.sidlakkoju.fleetmonitor
+            CFBundleTypeRole: Viewer
+            CFBundleURLSchemes:
+              - fleetmonitor
+        NSAppTransportSecurity:
+          NSExceptionDomains:
+            ts.net:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
+            100.64.0.0/10:
+              NSExceptionAllowsInsecureHTTPLoads: true
+  FleetMonitorTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - FleetMonitorTests
+    dependencies:
+      - target: FleetMonitor
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sidlakkoju.fleetmonitor.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  FleetMonitor:
+    build:
+      targets:
+        FleetMonitor: all
+        FleetMonitorTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - FleetMonitorTests
+    archive:
+      config: Release
