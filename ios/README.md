@@ -1,6 +1,6 @@
-# Fleety, the iOS app
+# Fleety, the iPhone and Mac apps
 
-SwiftUI, iOS 18 and later, iPhone only, no third-party packages. The Xcode project is generated:
+SwiftUI, iOS 18 and macOS 15 or later, no third-party packages. The Xcode project is generated:
 
 ```sh
 cd ios
@@ -16,6 +16,14 @@ open FleetMonitor.xcodeproj
 - `Views/HistoryView.swift` shows the energy and usage history of one machine or of all. It neither polls nor streams: it fetches `/v1/history` when it opens and once a minute while it is on screen. `Views/HistoryCharts.swift` has the charts and `Model/EnergyHistory.swift` the data. The electricity price is in the app's settings, 0.30 $/kWh at first.
 - `Store/MachineVault.swift` keeps the machine list, tokens included, in one Keychain item for this device only.
 - `Model/Warnings.swift` has the warning limits.
+
+## The Mac app
+
+`FleetMonitorMac` is a native macOS target, not Catalyst or the iPhone app in a window. It compiles the shared code in `FleetMonitor/` (model, network, Keychain, panels, charts), and `FleetMonitorMac/` adds the window, sidebar, menu bar item and settings. `project.yml` lists the iPhone-only files it leaves out, and `Views/PlatformViews.swift` has the small differences in shared views. Both apps have the same bundle ID, so they share one App Store Connect record. The same tests run for both: schemes `FleetMonitor` and `FleetMonitorMac`.
+
+- The sidebar shows every machine, so the Mac polls them all and streams the one that is open. `VisibilityReader` stops both when no part of the window can be seen. The menu bar panel polls only while it is open.
+- The Mac app is sandboxed and uses the data protection keychain, which needs a signed build: pick your team in Xcode first.
+- There is no camera scanning. Paste the setup code, or open its link.
 
 ## Plain HTTP
 
@@ -52,4 +60,4 @@ Debug builds read these, as environment variables or launch arguments (`-NAME va
 
 `-historyRange day`, `week`, `month` or `year` picks the history's range in any build. The mock agent's history is made up.
 
-`tools/make-icon.swift <output.png>` draws the app icon.
+`tools/make-icon.swift <output.png>` draws the iPhone icon, and `--mac <folder>` the Mac ones.
