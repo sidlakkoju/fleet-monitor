@@ -53,20 +53,34 @@ if [[ ! -d "$archive" ]]; then
   git archive "$commit" ios | tar -xf - -C "$work"
   cd "$work/ios"
   xcodegen generate -q
+  signing=("${auth[@]}")
+  [[ $platform == macOS ]] && signing=(CODE_SIGNING_ALLOWED=NO)
   xcodebuild -project FleetMonitor.xcodeproj -scheme $scheme -configuration Release \
-    -destination 'generic/platform='$platform -derivedDataPath "$work/dd" "${auth[@]}" \
+    -destination 'generic/platform='$platform -derivedDataPath "$work/dd" "${signing[@]}" \
     -archivePath "$work/FleetMonitor.xcarchive" DEVELOPMENT_TEAM="$team_id" -quiet archive
+  if [[ $platform == macOS ]]; then
+    sed "s/\$(AppIdentifierPrefix)/$team_id./; s/\$(CFBundleIdentifier)/com.sidlakkoju.fleetmonitor/" \
+      FleetMonitorMac/Fleety.entitlements > "$work/Fleety.entitlements"
+    codesign --sign - --options runtime --entitlements "$work/Fleety.entitlements" \
+      "$work/FleetMonitor.xcarchive/Products/Applications/Fleety.app"
+  fi
   mv "$work/FleetMonitor.xcarchive" "$archive"
 fi
 
 info="$archive/Info.plist"
 bundle=$(plutil -extract ApplicationProperties.CFBundleIdentifier raw "$info")
-team=$(plutil -extract ApplicationProperties.Team raw "$info")
+app="$archive/Products/$(plutil -extract ApplicationProperties.ApplicationPath raw "$info")"
+if [[ $platform == macOS ]]; then
+  group=$(codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -extract keychain-access-groups.0 raw -)
+  team=${group%.$bundle}
+else
+  team=$(plutil -extract ApplicationProperties.Team raw "$info")
+fi
 if [[ $team != $team_id || $bundle != com.sidlakkoju.fleetmonitor ]]; then
   echo "Unexpected team or bundle in $archive" >&2
   exit 1
 fi
-codesign --verify --deep --strict "$archive/Products/$(plutil -extract ApplicationProperties.ApplicationPath raw "$info")"
+codesign --verify --deep --strict "$app"
 echo "Verified $bundle at $archive"
 [[ -n $upload ]] || exit 0
 if [[ $(plutil -p "$info") == *uploadedBuildNumber* ]]; then

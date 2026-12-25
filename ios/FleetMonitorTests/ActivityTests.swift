@@ -200,9 +200,10 @@ struct VaultTests {
     /// A Mac build without a team, signed to run locally, has no access to the data protection keychain.
     private static var hasKeychain: Bool {
         #if os(macOS)
-        do { _ = try vault.load() } catch { return (error as? VaultError)?.status != errSecMissingEntitlement }
+        SecTaskCreateFromSelf(nil).flatMap { SecTaskCopyValueForEntitlement($0, "keychain-access-groups" as CFString, nil) } != nil
+        #else
+        true
         #endif
-        return true
     }
 
     @Test(.enabled(if: hasKeychain, "needs a build signed by a team")) func roundTripInTheKeychain() throws {
