@@ -121,7 +121,8 @@ private struct AIAccountPanel: View {
     private func resetText(_ window: AIUsage.Window, _ now: Date) -> String {
         guard let resetsAt = window.resetsAt else { return "not started" }
         guard let left = window.resetsIn(at: now) else { return "has reset, not read since" }
-        let time = Date(timeIntervalSince1970: resetsAt).formatted(.dateTime.weekday(.abbreviated).hour().minute())
+        let day: Date.FormatStyle = left < 6 * 86400 ? .dateTime.weekday(.abbreviated) : .dateTime.month(.abbreviated).day()
+        let time = Date(timeIntervalSince1970: resetsAt).formatted(day.hour().minute())
         return "resets in \(Units.duration(left)), \(time)"
     }
 
