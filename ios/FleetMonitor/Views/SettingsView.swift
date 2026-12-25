@@ -88,14 +88,20 @@ struct MachineForm: View {
     var body: some View {
         Form {
             Section {
-                TextField("Name", text: $name, prompt: Text("Name"))
-                    .autocorrectionDisabled()
-                TextField("Address", text: $address, prompt: Text("Address"))
-                    .font(.system(.body, design: .monospaced))
-                    .keyboardType(.URL)
-                    .textContentType(.none)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
+                LabeledContent("Name") {
+                    TextField("Name", text: $name, prompt: Text("Optional"))
+                        .autocorrectionDisabled()
+                        .multilineTextAlignment(.trailing)
+                }
+                LabeledContent("Address") {
+                    TextField("Address", text: $address, prompt: Text("100.x.y.z"))
+                        .font(.system(.body, design: .monospaced))
+                        .keyboardType(.URL)
+                        .textContentType(.none)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .multilineTextAlignment(.trailing)
+                }
             } footer: {
                 if let addressProblem, !address.isEmpty {
                     Text(addressProblem.text).foregroundStyle(Theme.critical)
@@ -260,7 +266,7 @@ struct BadLinkView: View {
 
     var body: some View {
         NavigationStack {
-            ContentUnavailableView("Link not used", systemImage: "link.badge.plus", description: Text(text + " Nothing was changed."))
+            ContentUnavailableView("Link not used", systemImage: "exclamationmark.triangle", description: Text(text + " Nothing was changed."))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Close") { model.sheet = nil } }
                 }

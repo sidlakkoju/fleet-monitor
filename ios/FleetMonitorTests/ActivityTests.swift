@@ -77,6 +77,41 @@ struct ActivityTests {
         #expect(model.screen == .overview)
     }
 
+    @Test func reorderingMatchesTheList() throws {
+        let machines = try ["a", "b", "c", "d"].map { Machine(name: $0, address: try MachineAddress(host: $0), token: "t") }
+        let vault = MemoryVault(machines)
+        let model = FleetModel(vault: vault)
+        model.move(from: IndexSet(integer: 0), to: 3)
+        #expect(model.machines.map(\.machine.name) == ["b", "c", "a", "d"])
+        model.move(from: IndexSet([1, 3]), to: 0)
+        #expect(try vault.load().map(\.name) == ["c", "d", "b", "a"])
+    }
+
+    @Test func linkReplacesTheMachineAtTheSameAddress() throws {
+        let machine = Machine(name: "box", address: try MachineAddress(host: "box"), token: "old")
+        let vault = MemoryVault([machine])
+        let model = FleetModel(vault: vault)
+        model.open(URL(string: "fleetmonitor://add?name=new&host=box&token=fresh")!)
+        guard case .link(let link) = model.sheet else {
+            Issue.record("no confirmation")
+            return
+        }
+        #expect(try vault.load() == [machine])
+        model.accept(link)
+        #expect(model.sheet == nil)
+        #expect(try vault.load() == [Machine(id: machine.id, name: "new", address: machine.address, token: "fresh")])
+    }
+
+    @Test func badLinkChangesNothing() throws {
+        let model = FleetModel(vault: MemoryVault([]))
+        model.open(URL(string: "fleetmonitor://add?host=evil.com&token=t")!)
+        guard case .badLink = model.sheet else {
+            Issue.record("link was not refused")
+            return
+        }
+        #expect(model.machines.isEmpty)
+    }
+
     @Test func backoffDoublesToALimit() {
         var backoff = Backoff(base: 5, limit: 30)
         #expect((0..<5).map { _ in backoff.fail() } == [5, 10, 20, 30, 30])

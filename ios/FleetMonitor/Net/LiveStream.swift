@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 @MainActor
 final class LiveStream {
@@ -60,6 +61,7 @@ private final class Socket: Sendable {
     private let session: URLSession
     private let task: URLSessionWebSocketTask
     private let patience: Duration
+    private let gaveUp = Mutex(false)
 
     init(machine: Machine, interval: Int) {
         let config = URLSessionConfiguration.ephemeral
@@ -79,8 +81,9 @@ private final class Socket: Sendable {
     }
 
     func next() async throws(AgentProblem) -> Sample {
-        let watchdog = Task { [task, patience] in
+        let watchdog = Task {
             try await Task.sleep(for: patience)
+            gaveUp.withLock { $0 = true }
             task.cancel(with: .goingAway, reason: nil)
         }
         defer { watchdog.cancel() }
@@ -91,6 +94,7 @@ private final class Socket: Sendable {
             @unknown default: throw AgentProblem.agent("It sent an unknown message.")
             }
         } catch {
+            if gaveUp.withLock({ $0 }) { throw .unreachable(.noAnswer) }
             throw AgentProblem(error, response: task.response)
         }
     }

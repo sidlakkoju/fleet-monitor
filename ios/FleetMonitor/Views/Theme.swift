@@ -45,17 +45,18 @@ struct Panel<Content: View>: View {
     var accent: Color
     var isHeader = true
     @ViewBuilder var content: Content
+    @ScaledMetric(relativeTo: .subheadline) private var tagHeight = 20.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
-            .padding(.top, 26)
+            .padding(.top, tagHeight + 6)
             .padding(.bottom, 14)
             .background {
                 RoundedRectangle(cornerRadius: 12)
                     .strokeBorder(accent.opacity(0.45), lineWidth: 1)
-                    .padding(.top, 9)
+                    .padding(.top, tagHeight / 2 - 1)
             }
             .overlay(alignment: .top) {
                 HStack(spacing: 12) {
@@ -77,7 +78,7 @@ struct Panel<Content: View>: View {
             .truncationMode(.tail)
             .padding(.horizontal, 6)
             .background(Theme.background)
-            .frame(height: 20)
+            .frame(height: tagHeight)
     }
 }
 

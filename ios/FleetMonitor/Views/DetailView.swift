@@ -27,7 +27,8 @@ struct DetailView: View {
                                 panel(section, sample).id(section)
                             }
                         }
-                        .opacity(state.isStale ? 0.4 : 1)
+                        .compositingGroup()
+                        .opacity(state.isStale ? 0.5 : 1)
                         .saturation(state.isStale ? 0.3 : 1)
                     } else if state.problem == nil {
                         ProgressView("Connecting").padding(.top, 80)
@@ -268,15 +269,23 @@ struct DiskPanel: View {
 struct NetworkPanel: View {
     var sample: Sample
     var history: History
+    @State private var showsVirtual = false
 
     var body: some View {
+        let physical = sample.physicalNet.sorted { ($0.rxTotal + $0.txTotal, $1.name) > ($1.rxTotal + $1.txTotal, $0.name) }
+        let virtual = sample.net.filter(\.virtual)
         Panel(title: "net", note: sample.net.contains(where: \.virtual) ? "total excludes virtual" : nil, accent: Theme.network) {
             FlowGraph(up: .init(name: "down", symbol: "arrow.down", series: history[.netDown], color: Theme.network),
                       down: .init(name: "up  ", symbol: "arrow.up", series: history[.netUp], color: Theme.upload))
-            RateTable(titles: ("down", "up"), rows: sample.net.map {
+            RateTable(titles: ("down", "up"), rows: (physical + (showsVirtual ? virtual : [])).map {
                 .init(name: $0.name, first: $0.rx, second: $0.tx, isDim: $0.virtual,
                       note: "\(Units.bytes($0.rxTotal).trimmed) down, \(Units.bytes($0.txTotal).trimmed) up since boot" + ($0.virtual ? ", virtual" : ""))
             })
+            if !virtual.isEmpty {
+                Button(showsVirtual ? "Hide virtual" : "Show \(virtual.count) virtual") { showsVirtual.toggle() }
+                    .font(.footnote.weight(.medium))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
         }
     }
 }

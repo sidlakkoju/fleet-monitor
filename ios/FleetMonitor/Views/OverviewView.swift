@@ -4,6 +4,19 @@ struct OverviewView: View {
     @Environment(FleetModel.self) private var model
 
     var body: some View {
+        Group {
+            if model.machines.isEmpty, model.vaultNotice == nil { EmptyFleet() } else { cards }
+        }
+        .background(Theme.background)
+        .navigationTitle("Fleet")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Settings", systemImage: "gearshape") { model.sheet = .settings(nil) }
+            }
+        }
+    }
+
+    private var cards: some View {
         ScrollView {
             VStack(spacing: 16) {
                 if let notice = model.vaultNotice {
@@ -19,18 +32,9 @@ struct OverviewView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-        }
-        .overlay {
-            if model.machines.isEmpty, model.vaultNotice == nil { EmptyFleet() }
+            .frame(maxWidth: .infinity)
         }
         .refreshable { await model.refresh() }
-        .background(Theme.background)
-        .navigationTitle("Fleet")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Settings", systemImage: "gearshape") { model.sheet = .settings(nil) }
-            }
-        }
     }
 }
 
@@ -88,7 +92,6 @@ private struct EmptyFleet: View {
         }
         .defaultScrollAnchor(.center)
         .scrollBounceBehavior(.basedOnSize)
-        .background(Theme.background)
     }
 }
 
@@ -99,6 +102,7 @@ struct MachineCard: View {
     var body: some View {
         Panel(title: state.machine.name, note: nil, accent: accent, isHeader: false) {
             header
+            if typeSize.isAccessibilitySize { hostText.font(.small).lineLimit(2) }
             if state.problem != nil || state.isStale {
                 ProblemNote(problem: state.problem, receivedAt: state.sample == nil ? nil : state.receivedAt)
             }
@@ -107,15 +111,30 @@ struct MachineCard: View {
                     if !sample.warnings.isEmpty { WarningList(warnings: sample.warnings) }
                     figures(sample)
                 }
-                .opacity(state.isStale ? 0.4 : 1)
+                .compositingGroup()
+                .opacity(state.isStale ? 0.5 : 1)
                 .saturation(state.isStale ? 0.3 : 1)
-            } else if state.problem == nil {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Connecting").font(.footnote).foregroundStyle(Theme.dim)
-                }
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(state.machine.name), \(statusText)")
+        .accessibilityValue(spokenSummary)
+    }
+
+    private var spokenSummary: String {
+        var parts: [String] = []
+        if let problem = state.problem { parts.append("\(problem.title). \(problem.text)") }
+        if let sample = state.sample {
+            if state.isStale { parts.append("Old values") }
+            parts += sample.warnings.map(\.text)
+            parts.append("CPU \(Units.percent(sample.cpu.total).trimmed)")
+            parts.append("memory \(Units.percent(sample.mem.usedPercent).trimmed)")
+            if let disk = sample.mainDisk { parts.append("disk \(Units.percent(disk.usedPercent).trimmed)") }
+            if let battery = sample.battery { parts.append("battery \(Units.percent(battery.percent).trimmed), \(battery.stateText)") }
+            parts.append("network down \(Units.rate(sample.netDown).trimmed), up \(Units.rate(sample.netUp).trimmed)")
+            parts.append("up \(Units.duration(sample.host.uptime))")
+        }
+        return parts.joined(separator: ". ")
     }
 
     private var accent: Color {
@@ -130,18 +149,17 @@ struct MachineCard: View {
                 .frame(width: 8, height: 8)
             Text(statusText).foregroundStyle(Theme.text)
             Spacer(minLength: 8)
-            if let sample = state.sample {
-                Text("\(sample.host.osName) · up \(Units.duration(sample.host.uptime))")
-                    .foregroundStyle(Theme.dim)
-                    .opacity(state.isStale ? 0.6 : 1)
-            } else {
-                Text(state.machine.address.text).foregroundStyle(Theme.dim)
-            }
+            if !typeSize.isAccessibilitySize { hostText }
             Image(systemName: "chevron.right").foregroundStyle(Theme.dim).accessibilityHidden(true)
         }
         .font(.small)
         .lineLimit(1)
-        .accessibilityElement(children: .combine)
+    }
+
+    private var hostText: some View {
+        Text(state.sample.map { "\($0.host.osName) · up \(Units.duration($0.host.uptime))" } ?? state.machine.address.text)
+            .foregroundStyle(Theme.dim)
+            .opacity(state.isStale ? 0.6 : 1)
     }
 
     private var statusText: String {
@@ -185,9 +203,6 @@ struct MachineCard: View {
         }
         .font(.figure)
         .lineLimit(1)
-        .accessibilityElement()
-        .accessibilityLabel("Network")
-        .accessibilityValue("down \(Units.rate(sample.netDown).trimmed), up \(Units.rate(sample.netUp).trimmed)")
     }
 
     private func flow(_ symbol: String, _ color: Color, _ value: Double) -> some View {
