@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(FleetModel.self) private var model
+    @AppStorage(Electricity.key) private var price = Electricity.usual
+    @State private var priceText = ""
     @State private var path: [SettingsRoute]
 
     init(start: SettingsRoute?) {
@@ -39,6 +41,26 @@ struct SettingsView: View {
                     NavigationLink(value: SettingsRoute.scan) { Label("Scan setup code", systemImage: "qrcode.viewfinder") }
                     NavigationLink(value: SettingsRoute.add) { Label("Add by hand", systemImage: "plus") }
                 }
+                Section {
+                    LabeledContent("Price per kWh, $") {
+                        TextField("Price per kWh in dollars", text: $priceText, prompt: Text(Units.fixed(Electricity.usual, 2)))
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                    }
+                } header: {
+                    Text("Electricity")
+                } footer: {
+                    if !priceText.isEmpty, Electricity.parse(priceText) == nil {
+                        Text("Enter a number from 0 to 100.").foregroundStyle(Theme.critical)
+                    } else {
+                        Text("Used for the costs in the history. Empty means $\(Units.fixed(Electricity.usual, 2)).")
+                    }
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onAppear { priceText = price.formatted(.number.precision(.fractionLength(2...4)).grouping(.never)) }
+            .onChange(of: priceText) { _, text in
+                if let value = text.isEmpty ? Electricity.usual : Electricity.parse(text) { price = value }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

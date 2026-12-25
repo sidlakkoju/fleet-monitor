@@ -389,6 +389,33 @@ func openDetail() *detailState {
 	return d
 }
 
+// powerSensors is what the history log keeps open.
+type powerSensors struct {
+	smc C.io_connect_t
+	gpu detailState // only its GPU service
+}
+
+func openPowerSensors() powerSensors {
+	return powerSensors{smc: C.fm_smc_open(), gpu: detailState{gpu: C.fm_gpu_open()}}
+}
+
+// systemWatts reads PSTR, the power the whole Mac draws, on battery or not.
+func (p *powerSensors) systemWatts() (float64, bool) {
+	key := C.uint32_t('P'<<24 | 'S'<<16 | 'T'<<8 | 'R')
+	var v C.float
+	if p.smc == 0 || C.fm_smc_float(p.smc, key, &v) == 0 {
+		return 0, false
+	}
+	return float64(v), v > 0 && v < 500
+}
+
+func (p *powerSensors) gpuUtil() *float64 {
+	if g := p.gpu.readGPU(); g != nil {
+		return &g.Util
+	}
+	return nil
+}
+
 func (c *darwinCollector) closeDetail() {
 	d := c.detail
 	if d == nil {

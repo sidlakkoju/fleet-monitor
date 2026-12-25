@@ -40,3 +40,5 @@ func pickTop(all []Proc) []Proc {
 	}
 	return top
 }
+
+func ptr[T any](v T) *T { return &v }

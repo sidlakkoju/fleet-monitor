@@ -105,6 +105,85 @@ function mac(detail) {
   return sample
 }
 
+// A made-up year. The same time always gives the same value, so ranges agree.
+const noise = n => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x) }
+
+function hour(kind, h) {
+  const date = new Date(h * 3600e3)
+  const clock = date.getHours()
+  const weekend = date.getDay() % 6 === 0
+  const busy = clamp(Math.exp(-(((clock - 15) / 5) ** 2)) * (weekend ? 0.45 : 1) * (0.5 + noise(h + (kind === 'mac' ? 9e5 : 0))), 0, 1)
+  if (kind === 'mac') {
+    const asleep = clock < 8 || (weekend && noise(Math.floor(h / 24)) > 0.5)
+    const system = 7 + 48 * busy
+    return { secs: asleep ? 0 : 3600, cpu: 5 + 45 * busy, gpu: 2 + 30 * busy, mem: 58 + 20 * busy, wh: { system, rest: system / 9 }, battery: clock > 18 }
+  }
+  const gaming = clock >= 19 && noise(Math.floor(h / 24) + 77) > 0.55
+  const cpu = 38 + 110 * busy
+  const gpu = gaming ? 210 + 60 * noise(h) : 22 + 30 * busy * noise(h + 5)
+  return { secs: 3600, cpu: 4 + 55 * busy + (gaming ? 15 : 0), gpu: gaming ? 88 : 6 * busy, mem: 30 + 35 * busy, wh: { cpu, gpu, rest: (cpu + gpu + 30) / 0.9 - cpu - gpu } }
+}
+
+function bucket(kind, t, end) {
+  const now = Date.now() / 1000
+  const sum = { secs: 0, cpu: 0, cpuMax: 0, mem: 0, gpu: 0, wh: {}, peak: 0, battery: 0, batteryWh: 0 }
+  for (let at = t; at < Math.min(end, now); at += 600) {
+    const h = hour(kind, Math.floor(at / 3600))
+    if (!h.secs) continue
+    const wiggle = 0.8 + 0.4 * noise(at / 600)
+    let watts = 0
+    for (const [k, v] of Object.entries(h.wh)) {
+      sum.wh[k] = (sum.wh[k] ?? 0) + v * wiggle / 6
+      watts += v * wiggle
+    }
+    sum.secs += 600
+    for (const k of ['cpu', 'mem', 'gpu']) sum[k] += clamp(h[k] * wiggle, 0, 100) * 600
+    sum.cpuMax = Math.max(sum.cpuMax, clamp(h.cpu * wiggle * 1.4, 0, 100))
+    sum.peak = Math.max(sum.peak, watts * 1.3)
+    if (h.battery) {
+      sum.battery += 600
+      sum.batteryWh += watts / 6
+    }
+  }
+  if (!sum.secs) return null
+  const wh = Object.values(sum.wh).reduce((a, b) => a + b, 0)
+  return {
+    t, end, secs: sum.secs, cpu: round(sum.cpu / sum.secs), cpuMax: round(sum.cpuMax), mem: round(sum.mem / sum.secs), gpu: round(sum.gpu / sum.secs),
+    power: { secs: sum.secs, watts: round(wh / sum.secs * 3600), peak: round(sum.peak), wh: Object.fromEntries(Object.entries(sum.wh).map(([k, v]) => [k, round(v, 3)])) },
+    ...(kind === 'mac' ? { battery: { secs: sum.battery, wh: round(sum.batteryWh, 3), chargeSecs: 1800 } } : {}),
+  }
+}
+
+const historyParts = {
+  linux: [{ id: 'cpu', name: 'CPU', source: 'Package energy counter (RAPL)', measured: true }, { id: 'gpu', name: 'GPU', source: 'Board energy counter (NVML)', measured: true },
+    { id: 'rest', name: 'Rest of system', source: '30 W for board, memory, drives and fans, plus 10% power supply loss', measured: false }],
+  mac: [{ id: 'system', name: 'Whole Mac', source: 'Total system power sensor (SMC)', measured: true },
+    { id: 'rest', name: 'Charger loss', source: '10% lost in the power adapter, also for energy stored in the battery first', measured: false }],
+}
+
+function history(kind, range) {
+  const now = new Date()
+  const day = (offset, clock = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, clock).getTime() / 1000
+  const month = offset => new Date(now.getFullYear(), now.getMonth() + offset, 1).getTime() / 1000
+  const steps = (from, to, step) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step)
+  const days = (count, perDay) => [...Array.from({ length: count * perDay }, (_, i) => day(1 - count + Math.floor(i / perDay), (i % perDay) * 24 / perDay)), day(1)]
+  const end = (Math.floor(Date.now() / 3600e3) + 1) * 3600
+  let series, bars
+  if (range === 'day') [series, bars] = [steps(end - 86400, end, 600), steps(end - 86400, end, 3600)]
+  else if (range === 'week') [series, bars] = [steps(day(-6), day(1), 3600), days(7, 1)]
+  else if (range === 'month') [series, bars] = [days(30, 1), days(30, 1)]
+  else if (range === 'year') {
+    bars = Array.from({ length: 13 }, (_, i) => month(i - 11))
+    series = days(Math.round((day(0) - bars[0]) / 86400) + 1, 1)
+  } else return null
+  const build = edges => edges.slice(1).map((e, i) => bucket(kind, edges[i], e)).filter(Boolean)
+  return {
+    v: 1, range, start: bars[0], end: bars.at(-1), since: month(-11), parts: historyParts[kind],
+    now: kind === 'mac' ? { watts: 21.4, power: 'battery' } : { watts: 187.2 },
+    total: bucket(kind, bars[0], bars.at(-1)), series: build(series), bars: build(bars),
+  }
+}
+
 function frame(opcode, payload = Buffer.alloc(0)) {
   const n = payload.length
   const head = n < 126 ? Buffer.from([0x80 | opcode, n]) : n < 65536 ? Buffer.from([0x80 | opcode, 126, n >> 8, n & 255]) : Buffer.alloc(10)
@@ -194,6 +273,11 @@ class Machine {
       return reply(401, 'unauthorized\n')
     }
     if (url.pathname === '/v1/status') return reply(200, { sampling: this.streams.size > 0, clients: this.streams.size, detail: [...this.streams].some(s => s.detail), samples: this.streamSamples + this.snapshots, agent: 'mock' })
+    if (url.pathname === '/v1/history') {
+      log(this.name, `history ${url.searchParams} (${this.mode})`)
+      const body = history(this.name, url.searchParams.get('range'))
+      return this.mode === 'up' && body ? reply(200, body) : reply(body ? 500 : 400, 'failed\n')
+    }
     if (url.pathname !== '/v1/snapshot') return reply(404, 'not found\n')
     this.snapshots++
     log(this.name, `snapshot #${this.snapshots} (${this.mode})`)

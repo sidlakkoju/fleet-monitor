@@ -64,6 +64,18 @@ final class MachineState: Identifiable {
     }
 }
 
+enum Route: Hashable {
+    case detail(Machine.ID)
+    case history(Machine.ID?) // nil for all machines
+
+    var machine: Machine.ID? {
+        switch self {
+        case .detail(let id): id
+        case .history(let id): id
+        }
+    }
+}
+
 enum SettingsRoute: Hashable {
     case add, scan, paste
     case edit(Machine.ID)
@@ -91,7 +103,7 @@ final class FleetModel: ActivityDriver {
     private(set) var machines: [MachineState] = []
     private(set) var vaultNotice: String?
 
-    var path: [Machine.ID] = [] {
+    var path: [Route] = [] {
         didSet { sync() }
     }
     var sheet: FleetSheet? {
@@ -124,7 +136,11 @@ final class FleetModel: ActivityDriver {
 
     var screen: Screen {
         if sheet != nil { return .other }
-        return path.last.map(Screen.detail) ?? .overview
+        switch path.last {
+        case .detail(let id): return .detail(id)
+        case .history: return .other // it loads its own data, once a minute
+        case nil: return .overview
+        }
     }
 
     var nothingAnswers: Bool {
@@ -189,7 +205,7 @@ final class FleetModel: ActivityDriver {
 
     func delete(_ ids: Set<Machine.ID>) {
         machines.removeAll { ids.contains($0.id) }
-        path.removeAll { ids.contains($0) }
+        path.removeAll { $0.machine.map(ids.contains) ?? false }
         save()
     }
 

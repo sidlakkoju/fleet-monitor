@@ -25,8 +25,11 @@ struct OverviewView: View {
                 if model.nothingAnswers {
                     Banner(icon: "network.slash", text: "No machine answers. Check that Tailscale is connected on this iPhone.")
                 }
+                if !model.machines.isEmpty {
+                    HistoryLink(route: .history(nil), title: "history", detail: "energy and usage")
+                }
                 ForEach(model.machines) { state in
-                    NavigationLink(value: state.id) { MachineCard(state: state) }
+                    NavigationLink(value: Route.detail(state.id)) { MachineCard(state: state) }
                         .buttonStyle(CardButtonStyle())
                 }
             }

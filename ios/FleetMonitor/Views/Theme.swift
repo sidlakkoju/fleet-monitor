@@ -20,6 +20,27 @@ enum Theme {
     static let battery = Color(red: 0.92, green: 0.82, blue: 0.48)
     static let processes = Color(red: 0.95, green: 0.53, blue: 0.60)
 
+    // Chart fills. Darker than the colours above, so that neighbours in a stack
+    // stay apart, for colour-blind readers too.
+    static let partSystem = Color(red: 0.85, green: 0.47, blue: 0.25)
+
+    static func part(_ id: String) -> Color {
+        switch id {
+        case "cpu": Color(red: 0.18, green: 0.61, blue: 0.88)
+        case "gpu": Color(red: 0.44, green: 0.66, blue: 0.23)
+        case "memory": Color(red: 0.60, green: 0.44, blue: 0.91)
+        case "system": partSystem
+        default: dim
+        }
+    }
+
+    static func machine(_ index: Int) -> Color {
+        let colors = [(0.20, 0.55, 0.93), (0.91, 0.40, 0.14), (0.00, 0.66, 0.53), (0.82, 0.56, 0.02),
+                      (0.89, 0.30, 0.55), (0.04, 0.67, 0.14), (0.60, 0.53, 0.94), (0.92, 0.38, 0.39)]
+        guard colors.indices.contains(index) else { return dim }
+        return Color(red: colors[index].0, green: colors[index].1, blue: colors[index].2)
+    }
+
     static func ramp(_ position: Double) -> Color {
         let stops = [(0.27, 0.84, 0.50), (0.96, 0.82, 0.30), (0.98, 0.38, 0.38)]
         let x = min(max(position, 0), 1) * 2

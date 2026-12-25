@@ -49,6 +49,19 @@ enum Units {
     static func celsius(_ value: Double) -> String { (fixed(value, 0) + "°C").leftPad(5) }
     static func watts(_ value: Double) -> String { fixed(value, abs(value) < 99.95 ? 1 : 0).leftPad(4) + " W" }
 
+    static func energy(_ wh: Double) -> String {
+        guard wh.isFinite else { return "–" }
+        if wh < 999.5 { return fixed(wh, wh < 9.95 ? 1 : 0) + " Wh" }
+        let kwh = wh / 1000
+        return fixed(kwh, kwh < 9.995 ? 2 : kwh < 99.95 ? 1 : 0) + " kWh"
+    }
+
+    static func money(_ dollars: Double) -> String {
+        guard dollars.isFinite else { return "–" }
+        if dollars > 0, dollars < 0.005 { return "<$0.01" }
+        return "$" + fixed(dollars, dollars < 999.5 ? 2 : 0)
+    }
+
     static func processCPU(_ value: Double) -> String { fixed(value, value < 999.95 ? 1 : 0).leftPad(5) }
 
     static func duration(_ seconds: Double) -> String {

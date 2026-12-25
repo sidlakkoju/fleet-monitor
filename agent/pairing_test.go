@@ -25,7 +25,7 @@ type pairRig struct {
 func newPairRig(t *testing.T) *pairRig {
 	r := &pairRig{t: t, store: newPairStore(filepath.Join(t.TempDir(), "token"))}
 	r.store.now = func() time.Time { return time.Now().Add(time.Duration(r.skew.Load())) }
-	r.srv = Handler(NewHub(&fakeCollector{}), testToken, pairHandler(r.store, "box", testToken))
+	r.srv = Handler(NewHub(&fakeCollector{}), testToken, pairHandler(r.store, "box", testToken), http.NotFoundHandler())
 	return r
 }
 

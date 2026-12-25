@@ -7,9 +7,28 @@ btop for a Tailscale fleet, on an iPhone. The App Store Connect name is "Fleety:
 - `deploy/`: install, uninstall and TestFlight scripts
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md): the wire format
 
-## On demand only
+## Live metrics on demand
 
-The agent sleeps until a client connects. It samples while the app is on screen and stops when the last client leaves. A phone that vanishes without closing its connection is dropped within 9 seconds. GPU, temperatures, fans and processes are read only while a machine's detail screen is open. The app disconnects when it goes to the background or the phone locks, and has no background refresh.
+Live sampling runs only while the app is on screen and connected. It stops when the last client leaves. A phone that vanishes without closing its connection is dropped within 9 seconds. GPU, temperatures, fans and processes are read only while a machine's detail screen is open. The app disconnects when it goes to the background or the phone locks, and has no background refresh.
+
+## Energy and usage history
+
+One thing always runs: every 15 seconds the agent logs power, CPU, GPU and memory use, so the app can show the past day, week, month and year. The log is in `~/.local/share/fleet-monitor`, at most about 2 MB: minutes for 9 days and hours for 800 days, 64 bytes each. New minutes go to disk every 5 minutes; a crash or power cut loses at most those.
+
+| | Measured | Estimated |
+|---|---|---|
+| Linux | CPU package (RAPL counter), NVIDIA GPU (NVML counter) | The rest: 30 W for board, memory, drives and fans, plus 10% power supply loss on everything |
+| Mac | Whole system (SMC sensor `PSTR`), on battery or not | 10% charger loss |
+
+The estimates are the constants at the top of `agent/meter_linux.go` and `agent/meter_darwin.go`. Set them from a plug-in power meter for better totals. Time asleep or switched off is a gap, not zero watts measured. A Mac's energy should count when it is used, not when the battery is charged. Whether `PSTR` leaves out the charging power has not been checked yet; if it does not, energy that went through the battery counts twice.
+
+On Linux only root can read the CPU counter, so allow the agent's user once:
+
+```bash
+sudo deploy/install-linux-power.sh $USER
+```
+
+It installs a udev rule that lets that user's group read the counter, also after a reboot. Other users still cannot, because fast readings can leak what other programs do. Without it the agent logs usage but no power. The price per kWh is a setting in the app.
 
 ## Add a machine
 
@@ -38,7 +57,7 @@ sudo ufw allow in on tailscale0 to any port 9977 proto tcp comment 'Fleet Monito
 
 On a Linux machine without a desktop login, run `loginctl enable-linger` once so the agent starts at boot.
 
-Run the install script again to upgrade. It keeps the token.
+Run the install script again to upgrade. It keeps the token and the log.
 
 ## Security
 

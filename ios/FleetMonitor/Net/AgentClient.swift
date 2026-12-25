@@ -18,13 +18,31 @@ final class AgentClient: Sendable {
 
     func snapshot(of machine: Machine) async throws(AgentProblem) -> Sample {
         do {
-            let request = Self.request(machine, scheme: "http", path: "/v1/snapshot")
-            let (data, response) = try await session.data(for: request)
-            if let http = response as? HTTPURLResponse, let problem = AgentProblem(status: http.statusCode) { throw problem }
-            return try Self.read(data)
+            return try Self.read(try await get("/v1/snapshot", from: machine))
         } catch {
             throw AgentProblem(error)
         }
+    }
+
+    func history(of machine: Machine, range: HistoryRange) async throws(AgentProblem) -> EnergyHistory {
+        do {
+            let data = try await get("/v1/history", from: machine, query: [
+                URLQueryItem(name: "range", value: range.rawValue), URLQueryItem(name: "tz", value: TimeZone.current.identifier),
+            ])
+            try Self.checkVersion(data)
+            return try EnergyHistory.decode(data)
+        } catch {
+            throw AgentProblem(error)
+        }
+    }
+
+    private func get(_ path: String, from machine: Machine, query: [URLQueryItem] = []) async throws -> Data {
+        let (data, response) = try await session.data(for: Self.request(machine, scheme: "http", path: path, query: query))
+        if let http = response as? HTTPURLResponse {
+            if http.statusCode == 404 { throw AgentProblem.agent("It is too old for this screen. Update fleet-agent there.") }
+            if let problem = AgentProblem(status: http.statusCode) { throw problem }
+        }
+        return data
     }
 
     func close() { session.invalidateAndCancel() }
@@ -36,11 +54,15 @@ final class AgentClient: Sendable {
     }
 
     static func read(_ data: Data) throws -> Sample {
+        try checkVersion(data)
+        return try Sample.decode(data)
+    }
+
+    private static func checkVersion(_ data: Data) throws {
         struct Version: Decodable { var v: Int }
         if let version = try? JSONDecoder().decode(Version.self, from: data).v, version != Sample.supportedVersion {
             throw AgentProblem.agent("It speaks protocol \(version); this app needs \(Sample.supportedVersion).")
         }
-        return try Sample.decode(data)
     }
 }
 
