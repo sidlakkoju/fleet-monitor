@@ -67,11 +67,13 @@ final class MachineState: Identifiable {
 enum Route: Hashable {
     case detail(Machine.ID)
     case history(Machine.ID?) // nil for all machines
+    case ai
 
     var machine: Machine.ID? {
         switch self {
         case .detail(let id): id
         case .history(let id): id
+        case .ai: nil
         }
     }
 }
@@ -102,6 +104,7 @@ enum FleetSheet: Identifiable {
 final class FleetModel: ActivityDriver {
     private(set) var machines: [MachineState] = []
     private(set) var vaultNotice: String?
+    let ai = AIUsageStore()
 
     var path: [Route] = [] {
         didSet { sync() }
@@ -143,7 +146,7 @@ final class FleetModel: ActivityDriver {
         if sheet != nil { return .other }
         switch path.last {
         case .detail(let id): return .detail(id)
-        case .history: return .other // it loads its own data, once a minute
+        case .history, .ai: return .other // they load their own data, once a minute
         case nil: return .overview
         }
     }
@@ -278,8 +281,10 @@ final class FleetModel: ActivityDriver {
     }
 
     func refresh() async {
+        let machines = machines.map(\.machine)
         await withTaskGroup(of: Void.self) { group in
             for poller in pollers { group.addTask { await poller.refresh() } }
+            group.addTask { [ai] in await ai.load(machines) }
         }
     }
 

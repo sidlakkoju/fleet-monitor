@@ -66,7 +66,8 @@ type AIAccount struct {
 type AIWindow struct {
 	ID       string       `json:"id"`
 	Name     string       `json:"name"`
-	Used     float64      `json:"used"` // percent
+	Partial  bool         `json:"partial,omitempty"` // covers only the models in its name
+	Used     float64      `json:"used"`              // percent
 	ResetsAt int64        `json:"resetsAt,omitempty"`
 	Secs     int64        `json:"secs,omitempty"`   // length of the window
 	Points   [][2]float64 `json:"points,omitempty"` // time and highest percent in each step

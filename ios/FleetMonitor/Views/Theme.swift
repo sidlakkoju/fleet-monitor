@@ -18,6 +18,7 @@ enum Theme {
     static let upload = Color(red: 0.93, green: 0.56, blue: 0.80)
     static let sensors = Color(red: 0.97, green: 0.63, blue: 0.42)
     static let battery = Color(red: 0.92, green: 0.82, blue: 0.48)
+    static let ai = Color(red: 0.86, green: 0.60, blue: 0.95)
     static let processes = Color(red: 0.95, green: 0.53, blue: 0.60)
 
     // Chart fills. Darker than the colours above, so that neighbours in a stack

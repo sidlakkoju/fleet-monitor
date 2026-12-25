@@ -139,7 +139,7 @@ func TestAIUsageReadsAllProviders(t *testing.T) {
 	if w := got.window(t, "claude", "five_hour"); w.Used != 42 || w.Name != "5-hour" || w.ResetsAt != 1893596400 || w.Secs != 18000 {
 		t.Errorf("five_hour = %+v", w)
 	}
-	if w := got.window(t, "claude", "seven_day_big_model"); w.Used != 7 || w.Name != "Weekly Big Model" {
+	if w := got.window(t, "claude", "seven_day_big_model"); w.Used != 7 || w.Name != "Weekly Big Model" || !w.Partial {
 		t.Errorf("model window = %+v", w)
 	}
 	if w := got.window(t, "codex", "seven_day"); w.Used != 55 || w.ResetsAt != 1893900000 {

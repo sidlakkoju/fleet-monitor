@@ -1,6 +1,6 @@
 # Fleety
 
-Fleety shows what your computers are doing, on your iPhone. It looks a lot like btop: CPU, memory, disks, network, GPU, temperatures and processes, live. It also keeps a history of how much power each machine used and what that cost.
+Fleety shows what your computers are doing, on your iPhone. It looks a lot like btop: CPU, memory, disks, network, GPU, temperatures and processes, live. It also keeps a history of how much power each machine used and what that cost, and it can show how much of your AI plans you have used.
 
 It works with Linux machines and Macs (tested on Apple silicon), over [Tailscale](https://tailscale.com). There is no account and no server in between.
 
@@ -59,13 +59,35 @@ The agent runs as a systemd user service or a launchd agent, without root. To up
 - **Firewall**: allow TCP port 9977 on the Tailscale interface. With ufw: `sudo ufw allow in on tailscale0 to any port 9977 proto tcp`
 - **Power history**: Linux lets only root read the CPU's energy counter. `sudo deploy/install-linux-power.sh $USER` adds a udev rule that lets your user's group read it too. Without it you get usage history but no power.
 
+## AI usage
+
+Fleety can show the limits of your Claude, Codex and Grok Build plans: how much is used, when it resets, and how that went over the last day, week or month.
+
+<img src="docs/screenshots/ai-usage.png" width="30%" alt="Limits and history of a Claude and a Codex plan">
+
+It is off at first. Turn it on for a machine where you use these tools:
+
+```bash
+~/.local/bin/fleet-agent -ai-usage on
+```
+
+The agent then uses the logins that are already on that machine to ask each provider for your usage every 5 minutes. It asks the same addresses the tools themselves use. These are not documented for other programs, so they may stop working one day.
+
+| | Login it reads |
+|---|---|
+| Claude | Claude Code, from `~/.claude` or the Mac's Keychain |
+| Codex | A ChatGPT login in `~/.codex/auth.json`. API keys have no plan limits. |
+| Grok Build | A Cursor login in `~/.grok/auth.json` |
+
+It never changes or renews a login. If one has expired, the app shows the last values until you use the tool again. An account you use on several machines shows up once.
+
 ## How it works
 
 Each machine runs a small agent written in Go. The app connects straight to it over your tailnet.
 
 Live readings are taken only while the app is open. When you close it, the agent goes idle, and GPU, sensors and processes are read only while you look at that machine's screen.
 
-The history is the one thing that always runs. Every 15 seconds the agent logs power and usage to `~/.local/share/fleet-monitor` on that machine. The file stays under about 2 MB. The app charts the last day, week, month or year from it.
+The history always runs. Every 15 seconds the agent logs power and usage to `~/.local/share/fleet-monitor` on that machine. The file stays under about 2 MB. AI usage, if it is on, adds about 1 MB per account and is kept for 35 days. The app charts the last day, week, month or year from it.
 
 ## How accurate is the power?
 
@@ -84,6 +106,7 @@ On a MacBook, we have not checked whether the sensor includes the power that cha
 
 - The agent listens only on the machine's Tailscale address, never on your local network or the internet. The connection is plain HTTP inside Tailscale's encryption.
 - It can only read. It reports the numbers you see in the app and the names of running processes. Nothing can be run or changed through it.
+- Your AI logins never leave the machine, except to the provider they belong to. The app gets only the numbers, the plan's name and a hash that tells accounts apart.
 - Every request needs a token that is unique to the machine. The app keeps it in the iPhone's Keychain.
 - The setup code is not the token. It works once and expires after 10 minutes.
 

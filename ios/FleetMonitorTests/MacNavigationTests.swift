@@ -17,9 +17,13 @@ struct MacNavigationTests {
         model.showsHistory = false
         #expect(model.path == [.detail(machine.id)])
         #expect(model.screen == .detail(machine.id))
+        model.place = .ai
+        #expect(model.path == [.ai] && model.place == .ai && model.screen == .other)
+        model.showsHistory = true
+        #expect(model.path == [.history(nil)])
+        model.place = .machine(machine.id)
         model.delete([machine.id])
         #expect(model.place == .all)
-        #expect(!model.showsHistory)
     }
 }
 #endif

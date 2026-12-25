@@ -224,22 +224,22 @@ func parseClaude(body []byte) (out aiReading, err error) {
 	if err := json.Unmarshal(body, &in); err != nil {
 		return out, err
 	}
-	add := func(id, name string, secs int64, used *float64, resetsAt string) {
+	add := func(w AIWindow, used *float64, resetsAt string) {
 		if used != nil {
 			at, _ := time.Parse(time.RFC3339, resetsAt)
-			out.add(id, name, secs, *used, at)
+			out.add(w, *used, at)
 		}
 	}
 	if in.FiveHour != nil {
-		add("five_hour", "5-hour", 5*3600, in.FiveHour.Utilization, in.FiveHour.ResetsAt)
+		add(AIWindow{ID: "five_hour", Name: "5-hour", Secs: 5 * 3600}, in.FiveHour.Utilization, in.FiveHour.ResetsAt)
 	}
 	if in.SevenDay != nil {
-		add("seven_day", "Weekly", 7*86400, in.SevenDay.Utilization, in.SevenDay.ResetsAt)
+		add(AIWindow{ID: "seven_day", Name: "Weekly", Secs: 7 * 86400}, in.SevenDay.Utilization, in.SevenDay.ResetsAt)
 	}
 	for _, l := range in.Limits {
 		if l.Kind == "weekly_scoped" && l.Scope != nil && l.Scope.Model != nil && slug(l.Scope.Model.Name) != "" {
 			name := l.Scope.Model.Name
-			add("seven_day_"+slug(name), "Weekly "+name, 7*86400, l.Percent, l.ResetsAt)
+			add(AIWindow{ID: "seven_day_" + slug(name), Name: "Weekly " + name, Secs: 7 * 86400, Partial: true}, l.Percent, l.ResetsAt)
 		}
 	}
 	if e := in.Extra; e != nil && e.Enabled {
@@ -336,7 +336,7 @@ func parseCodex(body []byte) (out aiReading, err error) {
 			}
 			// Named by length: which one comes first depends on the plan.
 			id, name := windowName(w.Secs)
-			out.add(id, name, w.Secs, *w.Used, at)
+			out.add(AIWindow{ID: id, Name: name, Secs: w.Secs}, *w.Used, at)
 		}
 	}
 	if c := in.Credits; c != nil && c.Has && !c.Unlimited {
@@ -420,22 +420,22 @@ func parseGrok(body []byte) (out aiReading, err error) {
 	}
 	_, name := windowName(secs)
 	if in.Plan.Total != nil {
-		out.add("plan", name, secs, *in.Plan.Total, at)
+		out.add(AIWindow{ID: "plan", Name: name, Secs: secs}, *in.Plan.Total, at)
 	}
 	if in.Plan.API != nil { // otherwise everything counts against one allowance
 		if in.Plan.Auto != nil {
-			out.add("plan_own", name+" Cursor models", secs, *in.Plan.Auto, at)
+			out.add(AIWindow{ID: "plan_own", Name: name + " Cursor models", Secs: secs, Partial: true}, *in.Plan.Auto, at)
 		}
-		out.add("plan_other", name+" other models", secs, *in.Plan.API, at)
+		out.add(AIWindow{ID: "plan_other", Name: name + " other models", Secs: secs, Partial: true}, *in.Plan.API, at)
 	}
 	return out, nil
 }
 
-func (r *aiReading) add(id, name string, secs int64, used float64, resetsAt time.Time) {
+func (r *aiReading) add(w AIWindow, used float64, resetsAt time.Time) {
 	if math.IsNaN(used) || used < 0 {
 		return
 	}
-	w := AIWindow{ID: id, Name: name, Used: round1(min(used, 100)), Secs: secs}
+	w.Used = round1(min(used, 100))
 	if !resetsAt.IsZero() {
 		w.ResetsAt = resetsAt.Unix()
 	}

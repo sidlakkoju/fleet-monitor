@@ -28,6 +28,7 @@ struct OverviewView: View {
                 if !model.machines.isEmpty {
                     HistoryLink(route: .history(nil), title: "history", detail: "energy and usage")
                 }
+                AIUsageCard()
                 ForEach(model.machines) { state in
                     NavigationLink(value: Route.detail(state.id)) { MachineCard(state: state) }
                         .buttonStyle(CardButtonStyle())
@@ -38,5 +39,6 @@ struct OverviewView: View {
             .frame(maxWidth: .infinity)
         }
         .refreshable { await model.refresh() }
+        .loadsAIUsage(while: model.historyMayLoad)
     }
 }
