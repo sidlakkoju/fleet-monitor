@@ -65,7 +65,8 @@ struct DetailView: View {
     }
 
     private func sections(_ sample: Sample) -> [Section] {
-        Section.allCases.filter { section in
+        if state.live == nil, state.problem == nil, !state.isStale { return [.cpu] }
+        return Section.allCases.filter { section in
             switch section {
             case .cpu, .memory: true
             case .gpu: state.live?.gpus.isEmpty == false
@@ -388,7 +389,7 @@ struct BatteryPanel: View {
         if let minutes = battery.minutes {
             facts.append(Fact(name: battery.isDischarging ? "time left" : "until full", value: Units.duration(minutes * 60)))
         }
-        if let watts = battery.watts { facts.append(Fact(name: watts < 0 ? "charging at" : "power", value: Units.watts(abs(watts)).trimmed)) }
+        if let watts = battery.watts, abs(watts) >= 0.05 { facts.append(Fact(name: watts < 0 ? "charging at" : "power", value: Units.watts(abs(watts)).trimmed)) }
         if let health = battery.healthPc { facts.append(Fact(name: "health", value: Units.percent(health).trimmed)) }
         if let cycles = battery.cycles { facts.append(Fact(name: "cycles", value: "\(cycles)")) }
         return facts
@@ -406,7 +407,7 @@ struct ProcessPanel: View {
     var body: some View {
         let rows = state.processes.filtered(filter)
         let shown = showsAll ? rows : Array(rows.prefix(Self.short))
-        Panel(title: "proc", note: state.live?.procs.map { "\($0.total) running" }, accent: Theme.processes) {
+        Panel(title: "proc", note: state.live?.procs.map { "\($0.total) processes" }, accent: Theme.processes) {
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.dim).accessibilityHidden(true)
@@ -463,7 +464,7 @@ struct ProcessPanel: View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
         return layout {
-            (Text(process.name).foregroundStyle(Theme.text) + Text("  \(process.user) \(String(process.pid))").foregroundStyle(Theme.dim).font(.small))
+            (Text(process.name).foregroundStyle(Theme.text) + Text("  \(String(process.pid)) \(process.user)").foregroundStyle(Theme.dim).font(.small))
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
                 Text(Units.processCPU(process.cpu) + "%")
