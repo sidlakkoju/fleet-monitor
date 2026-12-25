@@ -111,6 +111,12 @@ struct HistoryTrack: Identifiable, Equatable, Sendable {
     var isEstimate = false
     var points: [Point]
 
+    init(id: String, name: String, points: [Point]) {
+        self.id = id
+        self.name = name
+        self.points = points
+    }
+
     init(id: String, name: String, isEstimate: Bool = false, buckets: [EnergyHistory.Bucket], value: (EnergyHistory.Bucket) -> Double?) {
         self.id = id
         self.name = name

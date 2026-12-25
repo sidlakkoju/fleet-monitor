@@ -5,7 +5,7 @@ systemctl --user disable --now fleet-agent.service 2>/dev/null || true
 rm -f "$HOME/.config/systemd/user/fleet-agent.service" "$HOME/.local/bin/fleet-agent"
 systemctl --user daemon-reload
 if [[ ${1:-} == --purge ]]; then
-  rm -f "$HOME/.config/fleet-monitor/"{token,pairing.json,pairing.lock}
+  rm -f "$HOME/.config/fleet-monitor/"{token,pairing.json,pairing.lock,ai-usage}
   rm -rf "$HOME/.local/share/fleet-monitor"
 fi
 echo "fleet-agent removed"

@@ -29,6 +29,7 @@ struct RootView: View {
                     switch route {
                     case .detail(let id): if let state = model.state(id) { DetailView(state: state) }
                     case .history(let id): HistoryView(machineID: id)
+                    case .ai: AIUsageView()
                     }
                 }
         }

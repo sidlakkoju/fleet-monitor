@@ -2,25 +2,26 @@ import SwiftUI
 
 /// What the sidebar selects.
 enum Place: Hashable {
-    case all
+    case all, ai
     case machine(Machine.ID)
 }
 
 extension FleetModel {
     var place: Place {
-        get { path.last?.machine.map(Place.machine) ?? .all }
+        get { path.last == .ai ? .ai : path.last?.machine.map(Place.machine) ?? .all }
         set { go(to: newValue, history: showsHistory) }
     }
 
     var showsHistory: Bool {
         get { if case .history = path.last { true } else { false } }
-        set { go(to: place, history: newValue) }
+        set { go(to: place == .ai ? .all : place, history: newValue) }
     }
 
     private func go(to place: Place, history: Bool) {
         let next: [Route] = switch (place, history) {
         case (.all, false): []
         case (.all, true): [.history(nil)]
+        case (.ai, _): [.ai]
         case (.machine(let id), false): [.detail(id)]
         case (.machine(let id), true): [.history(id)]
         }
@@ -41,7 +42,7 @@ struct MacRootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.background)
                 .toolbar {
-                    if !model.machines.isEmpty {
+                    if !model.machines.isEmpty, model.place != .ai {
                         ToolbarItem(placement: .primaryAction) {
                             Picker("View", selection: $model.showsHistory) {
                                 Text("Live").tag(false)
@@ -78,6 +79,7 @@ struct MacRootView: View {
         switch model.path.last {
         case .detail(let id): if let state = model.state(id) { DetailView(state: state).id(id) }
         case .history(let id): HistoryView(machineID: id)
+        case .ai: AIUsageView()
         case nil: MacOverview()
         }
     }
@@ -90,6 +92,9 @@ private struct Sidebar: View {
     var body: some View {
         List(selection: Binding<Place?>(get: { model.place }, set: { if let place = $0 { model.place = place } })) {
             Label("All devices", systemImage: "square.grid.2x2").tag(Place.all)
+            if !model.aiAccounts.isEmpty || model.place == .ai {
+                Label("AI usage", systemImage: "sparkles").tag(Place.ai)
+            }
             if !model.machines.isEmpty {
                 Section("Devices") {
                     ForEach(model.machines) { state in
@@ -104,6 +109,7 @@ private struct Sidebar: View {
                 }
             }
         }
+        .loadsAIUsage(while: model.sceneIsActive)
         .safeAreaInset(edge: .bottom) {
             Menu {
                 Button("Paste Setup Code…") { model.sheet = .settings(.paste) }
@@ -173,6 +179,7 @@ private struct MacOverview: View {
                     Banner(icon: "network.slash", text: "No machine answers. Check that Tailscale is connected on this Mac.")
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 350), spacing: 16, alignment: .top)], spacing: 16) {
+                    AIUsageCard()
                     ForEach(model.machines) { state in
                         Button { model.place = .machine(state.id) } label: { MachineCard(state: state) }
                             .buttonStyle(CardButtonStyle())

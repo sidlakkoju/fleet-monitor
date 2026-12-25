@@ -260,7 +260,7 @@ func TestEdges(t *testing.T) {
 
 func TestHistoryEndpoint(t *testing.T) {
 	r, _ := newRecorder(t)
-	srv := Handler(NewHub(&fakeCollector{}), testToken, http.NotFoundHandler(), r)
+	srv := Handler(NewHub(&fakeCollector{}), testToken, http.NotFoundHandler(), r, http.NotFoundHandler())
 	get := func(query, token string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("GET", "/v1/history?"+query, nil)
 		req.Header.Set("Authorization", "Bearer "+token)

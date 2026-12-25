@@ -58,6 +58,7 @@ private struct FleetCommands: Commands {
         CommandGroup(before: .toolbar) {
             Button("Live") { model.showsHistory = false }.keyboardShortcut("1")
             Button("History") { model.showsHistory = true }.keyboardShortcut("2")
+            Button("AI Usage") { model.path = [.ai] }.keyboardShortcut("3")
             Divider()
         }
         SidebarCommands()

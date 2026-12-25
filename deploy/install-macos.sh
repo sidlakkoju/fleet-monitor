@@ -55,6 +55,7 @@ for _ in {1..40}; do
       echo "fleet-agent $version is listening on $addr"
       echo "Token file: $conf/token"
       echo "To add it to the app, run: $bin -pair"
+      [[ -e "$conf/ai-usage" ]] || echo "To show the limits of your AI plans too, run: $bin -ai-usage on"
       exit 0
     fi
   fi

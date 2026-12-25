@@ -1,6 +1,7 @@
 // fleet-agent serves live system metrics to the Fleet Monitor app over
 // Tailscale and keeps a small log of power and usage. Live sampling runs only
-// while a client is connected; the log takes one reading every 15 seconds.
+// while a client is connected; the log takes one reading every 15 seconds. If the
+// user turned it on, it also reads the limits of their AI plans.
 package main
 
 import (
@@ -32,9 +33,16 @@ func main() {
 	pair := flag.Bool("pair", false, "like -pair-code, with a QR code to scan")
 	pairCode := flag.Bool("pair-code", false, "print a one-time setup code to paste into the app, valid for 10 minutes")
 	historyDir := flag.String("history-dir", filepath.Join(home, ".local/share/fleet-monitor"), "where the power and usage log is kept")
+	aiUsage := flag.String("ai-usage", "", "on or off: whether to read the limits of your AI plans, using the logins on this machine")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
+		return
+	}
+	if *aiUsage != "" {
+		if err := setAIUsage(filepath.Dir(*tokenFile), *aiUsage); err != nil {
+			log.Fatal(err)
+		}
 		return
 	}
 
@@ -58,6 +66,8 @@ func main() {
 		log.Fatal(err)
 	}
 	go history.Run()
+	ai := NewAICollector(home, filepath.Dir(*tokenFile), *historyDir)
+	go ai.Run()
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	go func() {
@@ -68,7 +78,7 @@ func main() {
 	ln := listen(*port, *loopback)
 	log.Printf("fleet-agent %s listening on %s", version, ln.Addr())
 	srv := &http.Server{
-		Handler:           Handler(NewHub(col), token, pairHandler(store, machineName(), token), history),
+		Handler:           Handler(NewHub(col), token, pairHandler(store, machineName(), token), history, ai),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       30 * time.Second,
 		MaxHeaderBytes:    8 << 10,

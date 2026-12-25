@@ -15,6 +15,16 @@ struct MenuPanel: View {
             } else {
                 rows
             }
+            if !model.aiAccounts.isEmpty {
+                Divider()
+                Button {
+                    model.path = [.ai]
+                    open()
+                } label: {
+                    AIUsageRows(accounts: model.aiAccounts)
+                }
+                .buttonStyle(CardButtonStyle())
+            }
             Divider()
             HStack {
                 Button("Open Fleety") { open() }
@@ -34,6 +44,7 @@ struct MenuPanel: View {
         .padding(14)
         .frame(width: 310)
         .background(VisibilityReader { model.menuIsOpen = $0 })
+        .loadsAIUsage(while: model.menuIsOpen)
     }
 
     private var rows: some View {

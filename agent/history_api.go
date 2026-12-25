@@ -54,16 +54,12 @@ type BatteryUse struct {
 }
 
 func (r *Recorder) ServeHTTP(w http.ResponseWriter, req *http.Request) {
-	q := req.URL.Query()
-	loc := time.Local
-	if tz := q.Get("tz"); tz != "" {
-		var err error
-		if loc, err = time.LoadLocation(tz); err != nil {
-			http.Error(w, "unknown time zone", http.StatusBadRequest)
-			return
-		}
+	loc, err := zone(req)
+	if err != nil {
+		http.Error(w, "unknown time zone", http.StatusBadRequest)
+		return
 	}
-	name := q.Get("range")
+	name := req.URL.Query().Get("range")
 	now := time.Now()
 	series, bars := edges(name, now.In(loc))
 	if series == nil {
@@ -76,6 +72,14 @@ func (r *Recorder) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	writeJSON(w, h)
+}
+
+// zone is the reader's time zone, which decides where a day starts.
+func zone(req *http.Request) (*time.Location, error) {
+	if tz := req.URL.Query().Get("tz"); tz != "" {
+		return time.LoadLocation(tz)
+	}
+	return time.Local, nil
 }
 
 func (r *Recorder) history(name string, now time.Time, series, bars []int64) (*History, error) {

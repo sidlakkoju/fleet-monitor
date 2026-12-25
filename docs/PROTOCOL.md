@@ -7,6 +7,7 @@ Plain HTTP on the machine's Tailscale IPv4 address, TCP port **9977**. Tailscale
 | `GET /v1/snapshot` | One light sample as JSON, for the overview. Takes about 250 ms when the agent was idle. |
 | `GET /v1/stream?detail=0\|1&interval=<ms>` | WebSocket. The server sends one JSON sample per text message. `interval` is 1000 to 10000, default 2000. The client sends nothing. |
 | `GET /v1/history?range=day\|week\|month\|year&tz=<IANA name>` | Logged power and usage. See below. `404` from an agent that is too old. |
+| `GET /v1/ai?range=day\|week\|month&tz=<IANA name>` | Limits of the user's AI plans. See below. `404` from an agent that is too old. |
 | `GET /v1/status` | `{sampling, clients, detail, samples, agent}`. Never triggers sampling; used to check that the agent went idle. |
 | `POST /v1/pair` | Trades a one-time setup code for the token. See below. |
 
@@ -43,7 +44,7 @@ Content-Type: application/json
 - The first subscriber starts the sampling loop. When the last one leaves, the loop ends at once and GPU and sensor handles close.
 - The server pings every 5 seconds and drops a client that does not answer within 4. `URLSessionWebSocketTask` answers pings by itself while the app runs.
 - `gpus`, `temps`, `fans` and `procs` are collected only while a `detail=1` client is connected, and sent only to such clients.
-- Snapshots reuse counters for 15 seconds, so an overview refreshing every few seconds costs one read each time. Apart from the history log, nothing runs between requests.
+- Snapshots reuse counters for 15 seconds, so an overview refreshing every few seconds costs one read each time. Apart from the history log and AI usage, nothing runs between requests.
 
 ## History
 
@@ -77,6 +78,39 @@ The agent logs one reading every 15 seconds, connected or not. `tz` decides wher
 
 - Buckets without readings are left out. Do not draw them as zero.
 - `part.id` is `cpu`, `gpu`, `system` or `rest`. Energy is what the machine draws from the outlet, or would without its battery.
+
+## AI usage
+
+Off until the user runs `fleet-agent -ai-usage on`. The agent then asks each provider every 5 minutes, connected or not, with the login it finds on the machine. This route answers from memory and never causes a request to a provider. It holds no login, name or email address. Both query items are optional; without `range` there are no points.
+
+```jsonc
+{
+  "v": 1, "enabled": true,
+  "start": 1797624000, "end": 1798228800, "step": 3600,   // only with range; days follow tz
+  "accounts": [{
+    "id": "claude-0123456789ab",    // a hash; the same on every machine with this login
+    "provider": "claude",           // claude, codex or grok
+    "name": "Claude", "plan": "Max 5x",   // plan is optional
+    "readAt": 1798225200,           // when the values were read; absent if it never worked
+    "problem": "login_expired",     // optional; why the newest try failed. The values are from readAt
+    "windows": [{
+      "id": "five_hour", "name": "5-hour",
+      "used": 42,                   // percent
+      "partial": true,              // optional; covers only the models in its name
+      "resetsAt": 1798236000,       // optional
+      "secs": 18000,                // optional; length of the window
+      "points": [[1798221600, 40]]  // start of a step, highest percent in it
+    }],
+    "credits": 25.5,                // optional; prepaid credits left
+    "spend": {"used": 3.5, "limit": 20, "currency": "USD"}   // optional; paid on top of the plan this month
+  }]
+}
+```
+
+- `problem` is `login_expired`, `refused`, `rate_limited`, `unreachable`, `keychain` or `unreadable`.
+- After `resetsAt`, `used` is out of date until the next reading.
+- For the same `id` from two machines, take the newer `readAt` and merge the points.
+- Range is `day` (10-minute steps), `week` (1 hour) or `month` (6 hours). Steps without readings are left out.
 
 ## Sample
 

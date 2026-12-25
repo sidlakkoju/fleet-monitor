@@ -57,6 +57,7 @@ struct LinePanel: View {
     var span: ClosedRange<Date>
     var ceiling: Double?
     var fills = false
+    var summary = "average" // what the values below the chart are when no time is picked
     var average: (String) -> Double?
     var format: (Double) -> String
 
@@ -68,7 +69,7 @@ struct LinePanel: View {
     var body: some View {
         let picked = picked
         let top = ceiling ?? max((tracks.flatMap(\.points).map(\.value).max() ?? 0) * 1.1, 1)
-        Panel(title: title, note: picked.map { range.label($0.start, fine: true) } ?? "average", accent: accent) {
+        Panel(title: title, note: picked.map { range.label($0.start, fine: true) } ?? summary, accent: accent) {
             Chart {
                 ForEach(tracks) { track in
                     ForEach(Array(track.runs.enumerated()), id: \.offset) { index, run in

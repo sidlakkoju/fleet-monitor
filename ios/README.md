@@ -14,6 +14,7 @@ open FleetMonitor.xcodeproj
 - `Net/SnapshotPoller.swift` polls one machine about every 3 seconds, one request at a time, and slows to 30 seconds while the machine is offline.
 - `Net/LiveStream.swift` holds the WebSocket. It reconnects after 1 to 30 seconds and gives up on a silent connection after 8. The interval is 1 second, or 2 in Low Power Mode.
 - `Views/HistoryView.swift` shows the energy and usage history of one machine or of all. It neither polls nor streams: it fetches `/v1/history` when it opens and once a minute while it is on screen. `Views/HistoryCharts.swift` has the charts and `Model/EnergyHistory.swift` the data. The electricity price is in the app's settings, 0.30 $/kWh at first.
+- `Views/AIUsageView.swift` shows the limits of AI plans, on their own screen and on the overview. It asks `/v1/ai` once a minute while it can be seen. `Model/AIUsage.swift` counts an account once when several machines are signed in to it.
 - `Store/MachineVault.swift` keeps the machine list, tokens included, in one Keychain item for this device only.
 - `Model/Warnings.swift` has the warning limits.
 
@@ -55,7 +56,7 @@ Debug builds read these, as environment variables or launch arguments (`-NAME va
 | Name | Value |
 |---|---|
 | `FLEET_DEBUG_MACHINES` | JSON, `[{"name":"mac","host":"127.0.0.1","port":19978,"token":".."}]`. Held in memory; the Keychain is not touched. |
-| `FLEET_DEBUG_ROUTE` | `overview`, `detail:<name>`, `history`, `history:<name>`, `settings`, `add`, `paste`, `scan`, `edit:<name>` or `link:<url>` |
+| `FLEET_DEBUG_ROUTE` | `overview`, `detail:<name>`, `history`, `history:<name>`, `ai`, `settings`, `add`, `paste`, `scan`, `edit:<name>` or `link:<url>` |
 | `FLEET_DEBUG_SECTION` | On a machine's screen, scroll to `CPU`, `GPU`, `Memory`, `Disk`, `Network`, `Sensors`, `Battery` or `Processes`. In the history, `Summary`, `Energy`, `Power`, `Usage` or `Sources` |
 
 `-historyRange day`, `week`, `month` or `year` picks the history's range in any build. The mock agent's history is made up.

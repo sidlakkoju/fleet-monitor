@@ -42,6 +42,7 @@ struct DebugLaunch {
         switch parts.first {
         case "detail": if let machine { model.path = [.detail(machine.id)] }
         case "history": model.path = [.history(machine?.id)]
+        case "ai": model.path = [.ai]
         case "settings": model.sheet = .settings(nil)
         case "add": model.sheet = .settings(.add)
         case "paste": model.sheet = .settings(.paste)

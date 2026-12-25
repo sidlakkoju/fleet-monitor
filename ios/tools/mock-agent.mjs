@@ -184,6 +184,41 @@ function history(kind, range) {
   }
 }
 
+// Made-up AI plans. The Claude account is signed in on both machines.
+function ai(kind, range) {
+  const now = Date.now() / 1000
+  const midnight = offset => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset).getTime() / 1000 }
+  const step = { day: 600, week: 3600, month: 6 * 3600 }[range]
+  if (range && !step) return null
+  const end = range === 'day' ? (Math.floor(now / 3600) + 1) * 3600 : midnight(1)
+  const start = range === 'day' ? end - 86400 : midnight(range === 'week' ? -6 : -29)
+  // Use grows while people work and falls to zero at each reset.
+  const used = (t, reset, secs, pace) => {
+    const begin = reset - Math.ceil((reset - t) / secs) * secs
+    let sum = 0
+    for (let at = begin; at < t; at += 3600) sum += hour('linux', Math.floor(at / 3600)).cpu * Math.min(t - at, 3600) / 3600
+    return round(clamp(sum * pace, 0, 100))
+  }
+  const limit = (id, name, secs, left, pace, extra = {}) => {
+    const reset = Math.round(now + left)
+    const points = []
+    // A laptop is asleep at night.
+    if (range) for (let t = start; t < now; t += step) if (kind !== 'mac' || hour('mac', Math.floor(t / 3600)).secs) points.push([t, used(Math.min(t + step, now), reset, secs, pace)])
+    return { id, name, ...extra, used: used(now, reset, secs, pace), resetsAt: reset, secs, ...(range ? { points } : {}) }
+  }
+  const claude = {
+    id: 'claude-mock', provider: 'claude', name: 'Claude', plan: 'Max 5x', readAt: Math.round(now - (kind === 'mac' ? 260 : 80)),
+    windows: [limit('five_hour', '5-hour', 18000, 6900, 0.45), limit('seven_day', 'Weekly', 604800, 212000, 0.03), limit('seven_day_opus', 'Weekly Opus', 604800, 212000, 0.012, { partial: true })],
+    spend: { used: 3.5, limit: 20, currency: 'USD' },
+  }
+  const others = [
+    { id: 'codex-mock', provider: 'codex', name: 'Codex', plan: 'Plus', readAt: Math.round(now - 80), credits: 25.5,
+      windows: [limit('five_hour', '5-hour', 18000, 11100, 0.2), limit('seven_day', 'Weekly', 604800, 395000, 0.045)] },
+    { id: 'grok-mock', provider: 'grok', name: 'Grok Build', readAt: Math.round(now - 80), windows: [limit('plan', 'Monthly', 2592000, 1100000, 0.004)] },
+  ]
+  return { v: 1, enabled: true, accounts: kind === 'mac' ? [claude] : [claude, ...others], ...(range ? { start, end, step } : {}) }
+}
+
 function frame(opcode, payload = Buffer.alloc(0)) {
   const n = payload.length
   const head = n < 126 ? Buffer.from([0x80 | opcode, n]) : n < 65536 ? Buffer.from([0x80 | opcode, 126, n >> 8, n & 255]) : Buffer.alloc(10)
@@ -276,6 +311,11 @@ class Machine {
     if (url.pathname === '/v1/history') {
       log(this.name, `history ${url.searchParams} (${this.mode})`)
       const body = history(this.name, url.searchParams.get('range'))
+      return this.mode === 'up' && body ? reply(200, body) : reply(body ? 500 : 400, 'failed\n')
+    }
+    if (url.pathname === '/v1/ai') {
+      log(this.name, `ai ${url.searchParams} (${this.mode})`)
+      const body = ai(this.name, url.searchParams.get('range'))
       return this.mode === 'up' && body ? reply(200, body) : reply(body ? 500 : 400, 'failed\n')
     }
     if (url.pathname !== '/v1/snapshot') return reply(404, 'not found\n')

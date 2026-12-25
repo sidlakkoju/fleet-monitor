@@ -36,6 +36,19 @@ final class AgentClient: Sendable {
         }
     }
 
+    func aiUsage(of machine: Machine, range: HistoryRange?) async throws(AgentProblem) -> AIUsage {
+        do {
+            let query = range.map {
+                [URLQueryItem(name: "range", value: $0.rawValue), URLQueryItem(name: "tz", value: TimeZone.current.identifier)]
+            }
+            let data = try await get("/v1/ai", from: machine, query: query ?? [])
+            try Self.checkVersion(data)
+            return try AIUsage.decode(data)
+        } catch {
+            throw AgentProblem(error)
+        }
+    }
+
     private func get(_ path: String, from machine: Machine, query: [URLQueryItem] = []) async throws -> Data {
         let (data, response) = try await session.data(for: Self.request(machine, scheme: "http", path: path, query: query))
         if let http = response as? HTTPURLResponse {
