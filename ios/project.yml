@@ -9,7 +9,6 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "4"
-    DEVELOPMENT_TEAM: P3X24UJSH2
     CODE_SIGN_STYLE: Automatic
 targets:
   FleetMonitor:

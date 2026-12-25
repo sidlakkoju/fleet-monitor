@@ -56,7 +56,7 @@ struct LinkTests {
 
 struct AddressTests {
     @Test(arguments: [
-        ("100.64.0.1", "100.64.0.1:9977"), (" 100.127.255.254:80 ", "100.127.255.254:80"), ("CachyPC", "cachypc:9977"),
+        ("100.64.0.1", "100.64.0.1:9977"), (" 100.127.255.254:80 ", "100.127.255.254:80"), ("DeskTop", "desktop:9977"),
         ("mac.tail1234.ts.net.", "mac.tail1234.ts.net:9977"),
     ])
     func accepts(text: String, full: String) throws {

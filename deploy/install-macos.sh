@@ -15,6 +15,9 @@ go=$(command -v go || true)
 [[ -x $go ]] || { echo "Install Go first: brew install go" >&2; exit 1; }
 xcrun --find clang >/dev/null 2>&1 || { echo "Install the Command Line Tools first: xcode-select --install" >&2; exit 1; }
 
+# Some distributions stop Go from fetching the version that go.mod asks for.
+export GOTOOLCHAIN=auto
+
 version=$(git -C "$root" describe --always --dirty)
 mkdir -p "$conf" "$HOME/.local/bin" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 chmod 700 "$conf"
@@ -51,7 +54,7 @@ for _ in {1..40}; do
       code=$(curl -s -m 3 -o /dev/null -w '%{http_code}' "http://$addr/v1/status") && [[ $code == 401 ]]; then
       echo "fleet-agent $version is listening on $addr"
       echo "Token file: $conf/token"
-      echo "To add it to the app, run: $bin -pair-code"
+      echo "To add it to the app, run: $bin -pair"
       exit 0
     fi
   fi

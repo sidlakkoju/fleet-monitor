@@ -15,7 +15,7 @@ Plain HTTP on the machine's Tailscale IPv4 address, TCP port **9977**. Tailscale
 `fleet-agent -pair-code` prints one line and exits. `fleet-agent -pair` prints the same kind of link with a QR code of it:
 
 ```
-fleety://pair?host=100.118.120.62&port=9977&code=<16 characters>&name=cachypc
+fleety://pair?host=100.101.102.103&port=9977&code=<16 characters>&name=desktop
 ```
 
 It holds a random one-time secret, never the token. The secret works once, for 10 minutes, and only the newest one counts. Unknown query items must be ignored and `name` may be missing. `code` is lowercase letters and digits; treat it as opaque (1 to 64 characters of `a-z0-9`).
@@ -31,7 +31,7 @@ Content-Type: application/json
 
 | Status | Body | Meaning |
 |---|---|---|
-| 200 | `{"v": 1, "name": "cachypc", "token": "..."}` | Paired. The code is spent, even if the reply gets lost. |
+| 200 | `{"v": 1, "name": "desktop", "token": "..."}` | Paired. The code is spent, even if the reply gets lost. |
 | 403 | `{"error": "wrong"}` | Unknown code, or a newer one replaced it. |
 | 410 | `{"error": "expired"}` or `{"error": "used"}` | The code was right once. |
 | 429 | `{"error": "slow_down"}` | Five failed tries within a minute. All tries are refused until `Retry-After` seconds have passed. |
@@ -85,7 +85,7 @@ The agent logs one reading every 15 seconds, connected or not. `tz` decides wher
 ```jsonc
 {
   "v": 1, "ts": 1798163172000, "detail": true,
-  "host": {"name": "cachypc", "os": "linux", "osName": "CachyOS", "kernel": "7.3.8-1-cachyos",
+  "host": {"name": "desktop", "os": "linux", "osName": "Arch Linux", "kernel": "7.3.8-arch1-1",
            "cpuModel": "Intel Core Ultra 9 285", "uptime": 86400, "agent": "0.1.0"},
   "cpu": {"total": 12.5, "cores": [10.0, 15.0], "freqMHz": 4200, "load": [1.2, 1.0, 0.9]},  // freqMHz optional
   "mem": {"total": 0, "used": 0, "available": 0, "cached": 0, "swapTotal": 0, "swapUsed": 0},
@@ -100,7 +100,7 @@ The agent logs one reading every 15 seconds, connected or not. `tz` decides wher
             "tempC": 30, "watts": 86, "wattsLimit": 360, "fanPc": 0, "clockMHz": 2600}],  // all but name and util optional
   "temps": [{"label": "CPU package", "c": 64}],
   "fans": [{"label": "Fan 1", "rpm": 1987}],
-  "procs": {"total": 812, "top": [{"pid": 1, "name": "godot", "user": "sid", "cpu": 143.2, "mem": 0}]}
+  "procs": {"total": 812, "top": [{"pid": 1, "name": "blender", "user": "alex", "cpu": 143.2, "mem": 0}]}
 }
 ```
 
