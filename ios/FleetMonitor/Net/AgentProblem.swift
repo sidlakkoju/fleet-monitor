@@ -32,7 +32,7 @@ enum AgentProblem: Error, Equatable, Sendable {
         case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed: self = .unreachable(.unknownName)
         case NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff: self = .unreachable(.phoneOffline)
         case NSURLErrorAppTransportSecurityRequiresSecureConnection: self = .blocked
-        case NSURLErrorCannotParseResponse, NSURLErrorBadServerResponse: self = .agent("It did not reply like a Fleet agent.")
+        case NSURLErrorCannotParseResponse, NSURLErrorBadServerResponse: self = .agent("It did not reply like a Fleety agent.")
         default: self = .unreachable(.dropped)
         }
     }

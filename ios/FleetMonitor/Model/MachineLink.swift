@@ -12,7 +12,7 @@ struct MachineLink: Equatable, Sendable {
 
         var text: String {
             switch self {
-            case .notALink: "This is not a Fleet setup link."
+            case .notALink: "This is not a Fleety setup link."
             case .missing(let field): "The link has no \(field)."
             case .repeated(let field): "The link has more than one \(field)."
             case .badName: "The name in the link is too long."

@@ -32,7 +32,7 @@ struct ScanView: View {
                 ContentUnavailableView {
                     Label("Camera is off", systemImage: "camera")
                 } description: {
-                    Text("Allow the camera for Fleet in iOS Settings, or add the machine by hand.")
+                    Text("Allow the camera for Fleety in iOS Settings, or add the machine by hand.")
                 } actions: {
                     Button("Open iOS Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }

@@ -1,4 +1,4 @@
-# Fleet, the iOS app
+# Fleety, the iOS app
 
 SwiftUI, iOS 18 and later, iPhone only, no third-party packages. The Xcode project is generated:
 

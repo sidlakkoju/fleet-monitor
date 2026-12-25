@@ -1,6 +1,6 @@
-# Fleet Monitor
+# Fleety
 
-btop for a Tailscale fleet, on an iPhone. A small read-only agent runs on each machine, and the iOS app talks to it directly over the tailnet.
+btop for a Tailscale fleet, on an iPhone. The App Store Connect name is "Fleety: Device Monitor"; the repo, bundle ID and agent keep their original Fleet Monitor names. A small read-only agent runs on each machine, and the iOS app talks to it directly over the tailnet.
 
 - `agent/`: Go service for Linux and macOS
 - `ios/`: SwiftUI app ([how it works](ios/README.md))

@@ -47,7 +47,7 @@ func main() {
 		if err := printQR(os.Stdout, pairLink(name, ip, *port, token)); err != nil {
 			log.Fatal(err)
 		}
-		fmt.Printf("Scan this in Fleet to add %s. Anyone who sees it can read this machine's metrics from your tailnet.\n", name)
+		fmt.Printf("Scan this in Fleety to add %s. Anyone who sees it can read this machine's metrics from your tailnet.\n", name)
 		return
 	}
 	col, err := NewCollector()

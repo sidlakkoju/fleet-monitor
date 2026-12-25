@@ -8,7 +8,7 @@ struct OverviewView: View {
             if model.machines.isEmpty, model.vaultNotice == nil { EmptyFleet() } else { cards }
         }
         .background(Theme.background)
-        .navigationTitle("Fleet")
+        .navigationTitle("Fleety")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Settings", systemImage: "gearshape") { model.sheet = .settings(nil) }
