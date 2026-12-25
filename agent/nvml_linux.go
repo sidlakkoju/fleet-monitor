@@ -11,7 +11,10 @@ import (
 // nvml is a minimal binding to NVIDIA's management library, loaded at run time
 // so one binary works with and without the driver. It is initialised only while
 // a client is on the detail screen.
-type nvml struct{ devices []nvmlDevice }
+type nvml struct {
+	lib     uintptr
+	devices []nvmlDevice
+}
 
 type nvmlDevice struct {
 	handle uintptr
@@ -23,7 +26,6 @@ type nvmlUtil struct{ gpu, mem uint32 }
 type nvmlMem struct{ total, free, used uint64 }
 
 var nv struct {
-	loaded            bool
 	init, shutdown    func() int32
 	count             func(*uint32) int32
 	byIndex           func(uint32, *uintptr) int32
@@ -36,31 +38,30 @@ var nv struct {
 }
 
 func openNVML() (*nvml, error) {
-	if !nv.loaded {
-		lib, err := purego.Dlopen("libnvidia-ml.so.1", purego.RTLD_NOW|purego.RTLD_LOCAL)
+	lib, err := purego.Dlopen("libnvidia-ml.so.1", purego.RTLD_NOW|purego.RTLD_LOCAL)
+	if err != nil {
+		return nil, err
+	}
+	for fn, sym := range map[any]string{
+		&nv.init: "nvmlInit_v2", &nv.shutdown: "nvmlShutdown",
+		&nv.count: "nvmlDeviceGetCount_v2", &nv.byIndex: "nvmlDeviceGetHandleByIndex_v2",
+		&nv.name: "nvmlDeviceGetName", &nv.util: "nvmlDeviceGetUtilizationRates",
+		&nv.mem: "nvmlDeviceGetMemoryInfo", &nv.temp: "nvmlDeviceGetTemperature",
+		&nv.power: "nvmlDeviceGetPowerUsage", &nv.limit: "nvmlDeviceGetEnforcedPowerLimit",
+		&nv.fan: "nvmlDeviceGetFanSpeed", &nv.clock: "nvmlDeviceGetClockInfo",
+	} {
+		addr, err := purego.Dlsym(lib, sym)
 		if err != nil {
+			purego.Dlclose(lib)
 			return nil, err
 		}
-		for fn, sym := range map[any]string{
-			&nv.init: "nvmlInit_v2", &nv.shutdown: "nvmlShutdown",
-			&nv.count: "nvmlDeviceGetCount_v2", &nv.byIndex: "nvmlDeviceGetHandleByIndex_v2",
-			&nv.name: "nvmlDeviceGetName", &nv.util: "nvmlDeviceGetUtilizationRates",
-			&nv.mem: "nvmlDeviceGetMemoryInfo", &nv.temp: "nvmlDeviceGetTemperature",
-			&nv.power: "nvmlDeviceGetPowerUsage", &nv.limit: "nvmlDeviceGetEnforcedPowerLimit",
-			&nv.fan: "nvmlDeviceGetFanSpeed", &nv.clock: "nvmlDeviceGetClockInfo",
-		} {
-			addr, err := purego.Dlsym(lib, sym)
-			if err != nil {
-				return nil, err
-			}
-			purego.RegisterFunc(fn, addr)
-		}
-		nv.loaded = true
+		purego.RegisterFunc(fn, addr)
 	}
 	if nv.init() != 0 {
+		purego.Dlclose(lib)
 		return nil, errors.New("nvmlInit failed")
 	}
-	n := &nvml{}
+	n := &nvml{lib: lib}
 	var count uint32
 	nv.count(&count)
 	for i := range count {
@@ -77,7 +78,11 @@ func openNVML() (*nvml, error) {
 	return n, nil
 }
 
-func (n *nvml) close() { nv.shutdown() }
+// close also unloads the library, which would otherwise keep about 25 MB resident.
+func (n *nvml) close() {
+	nv.shutdown()
+	purego.Dlclose(n.lib)
+}
 
 func (n *nvml) read() []GPU {
 	var out []GPU

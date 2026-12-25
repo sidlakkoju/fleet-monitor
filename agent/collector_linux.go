@@ -330,6 +330,15 @@ func (c *linuxCollector) readSensors(s *Sample, mounted []string, now time.Time)
 		}
 	}
 	s.Fans = c.fans
+	slices.SortStableFunc(s.Temps, func(a, b Temp) int { return cmp.Compare(tempRank(a), tempRank(b)) })
+}
+
+// tempRank puts the CPU first.
+func tempRank(t Temp) int {
+	if t.Label == "CPU" {
+		return 0
+	}
+	return 1
 }
 
 func (c *linuxCollector) readFans(dir string) {
