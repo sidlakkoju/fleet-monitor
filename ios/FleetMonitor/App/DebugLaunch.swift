@@ -40,7 +40,8 @@ struct DebugLaunch {
         let target = parts.count > 1 ? parts[1] : ""
         let machine = model.machines.first { $0.machine.name == target }
         switch parts.first {
-        case "detail": if let machine { model.path = [machine.id] }
+        case "detail": if let machine { model.path = [.detail(machine.id)] }
+        case "history": model.path = [.history(machine?.id)]
         case "settings": model.sheet = .settings(nil)
         case "add": model.sheet = .settings(.add)
         case "paste": model.sheet = .settings(.paste)

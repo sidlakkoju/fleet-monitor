@@ -21,7 +21,7 @@ const (
 
 // Handler serves the read-only API. Every route needs the bearer token except
 // pair, which trades a one-time setup code for it.
-func Handler(h *Hub, token string, pair http.Handler) http.Handler {
+func Handler(h *Hub, token string, pair, history http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/snapshot", func(w http.ResponseWriter, r *http.Request) {
 		s, err := h.Snapshot()
@@ -35,6 +35,7 @@ func Handler(h *Hub, token string, pair http.Handler) http.Handler {
 		writeJSON(w, h.Status())
 	})
 	mux.HandleFunc("GET /v1/stream", h.stream)
+	mux.Handle("GET /v1/history", history)
 
 	want := sha256.Sum256([]byte("Bearer " + token))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

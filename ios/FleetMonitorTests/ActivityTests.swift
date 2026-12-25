@@ -68,7 +68,7 @@ struct ActivityTests {
         let machine = Machine(name: "box", address: try MachineAddress(host: "127.0.0.1", port: 1), token: "t")
         let model = FleetModel(vault: MemoryVault([machine]))
         #expect(model.screen == .overview)
-        model.path = [machine.id]
+        model.path = [.detail(machine.id)]
         #expect(model.screen == .detail(machine.id))
         model.sheet = .settings(nil)
         #expect(model.screen == .other)

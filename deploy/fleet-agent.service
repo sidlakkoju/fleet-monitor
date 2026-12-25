@@ -1,5 +1,5 @@
 [Unit]
-Description=Fleet Monitor agent (idle until the app connects)
+Description=Fleet Monitor agent (live metrics and the power log)
 
 [Service]
 ExecStart=%h/.local/bin/fleet-agent

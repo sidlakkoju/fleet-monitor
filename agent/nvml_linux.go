@@ -3,17 +3,24 @@ package main
 import (
 	"bytes"
 	"errors"
+	"sync"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
 )
 
 // nvml is a minimal binding to NVIDIA's management library, loaded at run time
-// so one binary works with and without the driver. It is initialised only while
-// a client is on the detail screen.
+// so one binary works with and without the driver. The history log and the detail
+// screen share one; the last to close it unloads the library.
 type nvml struct {
 	lib     uintptr
 	devices []nvmlDevice
+	users   int
+}
+
+var nvmlShared struct {
+	sync.Mutex
+	open *nvml
 }
 
 type nvmlDevice struct {
@@ -35,9 +42,24 @@ var nv struct {
 	temp              func(uintptr, int32, *uint32) int32
 	power, limit, fan func(uintptr, *uint32) int32
 	clock             func(uintptr, int32, *uint32) int32
+	energy            func(uintptr, *uint64) int32
 }
 
 func openNVML() (*nvml, error) {
+	nvmlShared.Lock()
+	defer nvmlShared.Unlock()
+	if nvmlShared.open == nil {
+		n, err := loadNVML()
+		if err != nil {
+			return nil, err
+		}
+		nvmlShared.open = n
+	}
+	nvmlShared.open.users++
+	return nvmlShared.open, nil
+}
+
+func loadNVML() (*nvml, error) {
 	lib, err := purego.Dlopen("libnvidia-ml.so.1", purego.RTLD_NOW|purego.RTLD_LOCAL)
 	if err != nil {
 		return nil, err
@@ -49,6 +71,7 @@ func openNVML() (*nvml, error) {
 		&nv.mem: "nvmlDeviceGetMemoryInfo", &nv.temp: "nvmlDeviceGetTemperature",
 		&nv.power: "nvmlDeviceGetPowerUsage", &nv.limit: "nvmlDeviceGetEnforcedPowerLimit",
 		&nv.fan: "nvmlDeviceGetFanSpeed", &nv.clock: "nvmlDeviceGetClockInfo",
+		&nv.energy: "nvmlDeviceGetTotalEnergyConsumption",
 	} {
 		addr, err := purego.Dlsym(lib, sym)
 		if err != nil {
@@ -80,8 +103,29 @@ func openNVML() (*nvml, error) {
 
 // close also unloads the library, which would otherwise keep about 25 MB resident.
 func (n *nvml) close() {
+	nvmlShared.Lock()
+	defer nvmlShared.Unlock()
+	if n.users--; n.users > 0 {
+		return
+	}
+	nvmlShared.open = nil
 	nv.shutdown()
 	purego.Dlclose(n.lib)
+}
+
+// energy returns the mean utilization and each card's energy counter in
+// millijoules, or false if any card does not answer.
+func (n *nvml) energy() (util float64, mj []uint64, ok bool) {
+	for _, d := range n.devices {
+		var u nvmlUtil
+		var e uint64
+		if nv.util(d.handle, &u) != 0 || nv.energy(d.handle, &e) != 0 {
+			return 0, nil, false
+		}
+		util += float64(u.gpu) / float64(len(n.devices))
+		mj = append(mj, e)
+	}
+	return util, mj, len(mj) > 0
 }
 
 func (n *nvml) read() []GPU {

@@ -30,6 +30,10 @@ if [[ $(loginctl show-user "$USER" -p Linger --value) != yes ]]; then
   echo "To start at boot without logging in, run: loginctl enable-linger"
 fi
 
+if compgen -G '/sys/class/powercap/intel-rapl:*/energy_uj' >/dev/null && ! cat /sys/class/powercap/intel-rapl:0/energy_uj >/dev/null 2>&1; then
+  echo "To log energy use as well, run once: sudo $root/deploy/install-linux-power.sh $USER"
+fi
+
 for _ in 1 2 3 4 5 6 7 8 9 10; do
   if code=$(curl -s -m 3 -o /dev/null -w '%{http_code}' "http://$ip:$port/v1/status") && [[ $code == 401 ]]; then
     echo "fleet-agent $version is listening on $ip:$port"

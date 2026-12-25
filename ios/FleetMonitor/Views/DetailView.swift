@@ -22,6 +22,7 @@ struct DetailView: View {
                     if let sample = state.sample {
                         Group {
                             HostSummary(host: sample.host)
+                            HistoryLink(route: .history(state.id), title: "history", detail: "energy and usage")
                             if !sample.warnings.isEmpty { WarningList(warnings: sample.warnings) }
                             ForEach(sections(sample)) { section in
                                 panel(section, sample).id(section)

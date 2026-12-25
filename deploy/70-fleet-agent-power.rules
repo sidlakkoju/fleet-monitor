@@ -1,0 +1,4 @@
+# Let one group read the CPU package's energy counter, for fleet-agent's energy
+# log. The kernel keeps it to root because fast readings can leak what other
+# users' programs do, so it is not opened to everyone.
+ACTION=="add", SUBSYSTEM=="powercap", KERNEL=="intel-rapl:[0-9]*", ATTR{name}=="package-*", RUN+="/usr/bin/chgrp __GROUP__ /sys%p/energy_uj", RUN+="/usr/bin/chmod 0440 /sys%p/energy_uj"

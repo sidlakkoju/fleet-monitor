@@ -1,5 +1,6 @@
 // fleet-agent serves live system metrics to the Fleet Monitor app over
-// Tailscale. It does no work until a client connects.
+// Tailscale and keeps a small log of power and usage. Live sampling runs only
+// while a client is connected; the log takes one reading every 15 seconds.
 package main
 
 import (
@@ -12,8 +13,10 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -28,6 +31,7 @@ func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	pair := flag.Bool("pair", false, "like -pair-code, with a QR code to scan")
 	pairCode := flag.Bool("pair-code", false, "print a one-time setup code to paste into the app, valid for 10 minutes")
+	historyDir := flag.String("history-dir", filepath.Join(home, ".local/share/fleet-monitor"), "where the power and usage log is kept")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
@@ -49,10 +53,22 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	history, err := NewRecorder(NewMeter(), *historyDir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	go history.Run()
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-stop
+		history.Close()
+		os.Exit(0)
+	}()
 	ln := listen(*port, *loopback)
-	log.Printf("fleet-agent %s listening on %s, idle until a client connects", version, ln.Addr())
+	log.Printf("fleet-agent %s listening on %s", version, ln.Addr())
 	srv := &http.Server{
-		Handler:           Handler(NewHub(col), token, pairHandler(store, machineName(), token)),
+		Handler:           Handler(NewHub(col), token, pairHandler(store, machineName(), token), history),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       30 * time.Second,
 		MaxHeaderBytes:    8 << 10,

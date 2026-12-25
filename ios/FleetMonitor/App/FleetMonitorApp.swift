@@ -36,8 +36,11 @@ struct RootView: View {
         @Bindable var model = model
         NavigationStack(path: $model.path) {
             OverviewView()
-                .navigationDestination(for: Machine.ID.self) { id in
-                    if let state = model.state(id) { DetailView(state: state) }
+                .navigationDestination(for: Route.self) { route in
+                    switch route {
+                    case .detail(let id): if let state = model.state(id) { DetailView(state: state) }
+                    case .history(let id): HistoryView(machineID: id)
+                    }
                 }
         }
         .sheet(item: $model.sheet) { sheet in

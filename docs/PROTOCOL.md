@@ -6,6 +6,7 @@ Plain HTTP on the machine's Tailscale IPv4 address, TCP port **9977**. Tailscale
 |---|---|
 | `GET /v1/snapshot` | One light sample as JSON, for the overview. Takes about 250 ms when the agent was idle. |
 | `GET /v1/stream?detail=0\|1&interval=<ms>` | WebSocket. The server sends one JSON sample per text message. `interval` is 1000 to 10000, default 2000. The client sends nothing. |
+| `GET /v1/history?range=day\|week\|month\|year&tz=<IANA name>` | Logged power and usage. See below. `404` from an agent that is too old. |
 | `GET /v1/status` | `{sampling, clients, detail, samples, agent}`. Never triggers sampling; used to check that the agent went idle. |
 | `POST /v1/pair` | Trades a one-time setup code for the token. See below. |
 
@@ -42,7 +43,40 @@ Content-Type: application/json
 - The first subscriber starts the sampling loop. When the last one leaves, the loop ends at once and GPU and sensor handles close.
 - The server pings every 5 seconds and drops a client that does not answer within 4. `URLSessionWebSocketTask` answers pings by itself while the app runs.
 - `gpus`, `temps`, `fans` and `procs` are collected only while a `detail=1` client is connected, and sent only to such clients.
-- Snapshots reuse counters for 15 seconds, so an overview refreshing every few seconds costs one read each time. Nothing runs between requests.
+- Snapshots reuse counters for 15 seconds, so an overview refreshing every few seconds costs one read each time. Apart from the history log, nothing runs between requests.
+
+## History
+
+The agent logs one reading every 15 seconds, connected or not. `tz` decides where days and months begin; without it the machine's own zone counts.
+
+| `range` | Covers | `series` step | `bars` step |
+|---|---|---|---|
+| `day` | the last 24 clock hours, this one included | 10 minutes | hour |
+| `week` | 7 days, today included | hour | day |
+| `month` | 30 days, today included | 6 hours | day |
+| `year` | 12 months, this one included | day | month |
+
+```jsonc
+{
+  "v": 1, "range": "day", "start": 1798142400, "end": 1798228800,  // Unix seconds
+  "since": 1798225200,        // when the log begins, to the hour; absent while it is empty
+  "parts": [{"id": "cpu", "name": "CPU", "source": "Package energy counter (RAPL)", "measured": true},
+            {"id": "rest", "name": "Rest of system", "source": "...", "measured": false}],  // false: an estimate
+  "now": {"watts": 187.2, "power": "battery"},   // optional; power is battery, charging or ac, absent without a battery
+  "total": { /* one bucket for the whole range; absent if nothing was logged */ },
+  "series": [], "bars": [{
+    "t": 1798225200, "end": 1798228800,
+    "secs": 3600,             // time covered by readings; less than the bucket after sleep or a restart
+    "cpu": 20.3, "cpuMax": 35.4, "mem": 39.3, "gpu": 10.2,   // average percent; gpu optional
+    "power": {"secs": 3600, "watts": 210.2, "peak": 310.2,   // optional; average, and highest 15-second reading
+              "wh": {"cpu": 75.6, "gpu": 83.6, "rest": 51.0}},  // by part, estimates included
+    "battery": {"secs": 600, "wh": 4.2, "chargeSecs": 0}     // optional; time and energy on battery, time charging
+  }]
+}
+```
+
+- Buckets without readings are left out. Do not draw them as zero.
+- `part.id` is `cpu`, `gpu`, `system` or `rest`. Energy is what the machine draws from the outlet, or would without its battery.
 
 ## Sample
 
