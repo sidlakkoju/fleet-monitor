@@ -1,0 +1,73 @@
+#!/bin/zsh
+# Build the iOS app from a commit on origin/main. Only --upload sends it to
+# internal TestFlight. Runs on the Mac with the signing identity and the App
+# Store Connect team key that phone-racer's tools/ios/testflight.sh also uses.
+set -euo pipefail
+umask 077
+if [[ $# -lt 1 || $# -gt 2 || ( $# -eq 2 && $2 != --upload ) ]]; then
+  echo "usage: $0 <commit> [--upload]" >&2
+  exit 2
+fi
+root=${0:A:h:h}
+cd "$root"
+git fetch -q origin main
+commit=$(git rev-parse --verify --end-of-options "$1^{commit}")
+git merge-base --is-ancestor "$commit" origin/main || { echo "Push the commit to main first." >&2; exit 1; }
+
+key_dir="$HOME/.config/phone-racer/testflight"
+keys=("$key_dir"/AuthKey_*.p8(N))
+if (( ${#keys} != 1 )) || [[ ! -r "$key_dir/issuer-id" ]]; then
+  echo "Expected one AuthKey_<ID>.p8 and issuer-id in $key_dir" >&2
+  exit 1
+fi
+key_id=${${keys[1]:t:r}#AuthKey_}
+auth=(-allowProvisioningUpdates -authenticationKeyPath "${keys[1]}" -authenticationKeyID "$key_id"
+  -authenticationKeyIssuerID "$(<"$key_dir/issuer-id")")
+
+archive_dir="$HOME/Library/Developer/Xcode/Archives/$(date +%F)"
+archive="$archive_dir/FleetMonitor $commit.xcarchive"
+work=$(mktemp -d "$HOME/Library/Caches/fleet-monitor-testflight.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+if [[ ! -d "$archive" ]]; then
+  mkdir -p "$archive_dir"
+  git archive "$commit" ios | tar -xf - -C "$work"
+  cd "$work/ios"
+  xcodegen generate -q
+  xcodebuild -project FleetMonitor.xcodeproj -scheme FleetMonitor -configuration Release \
+    -destination 'generic/platform=iOS' -derivedDataPath "$work/dd" "${auth[@]}" \
+    -archivePath "$work/FleetMonitor.xcarchive" -quiet archive
+  mv "$work/FleetMonitor.xcarchive" "$archive"
+fi
+
+info="$archive/Info.plist"
+bundle=$(plutil -extract ApplicationProperties.CFBundleIdentifier raw "$info")
+team=$(plutil -extract ApplicationProperties.Team raw "$info")
+if [[ $team != P3X24UJSH2 || $bundle != com.sidlakkoju.fleetmonitor ]]; then
+  echo "Unexpected team or bundle in $archive" >&2
+  exit 1
+fi
+codesign --verify --deep --strict "$archive/Products/$(plutil -extract ApplicationProperties.ApplicationPath raw "$info")"
+echo "Verified $bundle at $archive"
+[[ ${2:-} == --upload ]] || exit 0
+
+plist="$work/Upload.plist"
+plutil -create xml1 "$plist"
+plutil -insert method -string app-store-connect "$plist"
+plutil -insert destination -string upload "$plist"
+plutil -insert signingStyle -string automatic "$plist"
+plutil -insert teamID -string P3X24UJSH2 "$plist"
+plutil -insert manageAppVersionAndBuildNumber -bool true "$plist"
+plutil -insert testFlightInternalTestingOnly -bool true "$plist"
+xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$plist" -exportPath "$work/export" "${auth[@]}"
+python3 - "$info" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    a = plistlib.load(f)
+builds = [e.get("uploadedBuildNumber", "?") for e in a.get("Distributions", [])
+          if e.get("uploadEvent", {}).get("state") == "success"]
+if not builds:
+    sys.exit("Xcode recorded no upload. Check App Store Connect before retrying.")
+p = a["ApplicationProperties"]
+print(f"Uploaded {p['CFBundleIdentifier']} {p['CFBundleShortVersionString']} ({builds[-1]})")
+PY
