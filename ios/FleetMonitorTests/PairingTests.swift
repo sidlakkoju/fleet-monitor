@@ -2,20 +2,20 @@ import Foundation
 import Testing
 @testable import FleetMonitor
 
-private let good = "fleety://pair?host=100.118.120.62&port=9977&code=abcdefgh23456789&name=cachypc"
+private let good = "fleety://pair?host=100.101.102.103&port=9977&code=abcdefgh23456789&name=desktop"
 
 struct PairingLinkTests {
     @Test func completeLink() throws {
         let link = try PairingLink(good)
-        #expect(link.name == "cachypc")
-        #expect(link.address.fullText == "100.118.120.62:9977")
+        #expect(link.name == "desktop")
+        #expect(link.address.fullText == "100.101.102.103:9977")
         #expect(link.code == "abcdefgh23456789")
     }
 
     @Test func nameAndPortAreOptionalAndUnknownItemsIgnored() throws {
-        let link = try PairingLink("Fleety://pair/?host=cachypc&code=a&later=1&later=2")
+        let link = try PairingLink("Fleety://pair/?host=desktop&code=a&later=1&later=2")
         #expect(link.name == nil)
-        #expect(link.displayName == "cachypc")
+        #expect(link.displayName == "desktop")
         #expect(link.address.port == 9977)
     }
 
@@ -165,8 +165,8 @@ struct PairingReplyTests {
     }
 
     @Test func success() throws {
-        let reply = try PairingClient.read(Data(#"{"v":1,"name":"cachypc","token":"abc","new":[]}"#.utf8), status: 200, retryAfter: nil)
-        #expect(reply == PairingReply(name: "cachypc", token: "abc"))
+        let reply = try PairingClient.read(Data(#"{"v":1,"name":"desktop","token":"abc","new":[]}"#.utf8), status: 200, retryAfter: nil)
+        #expect(reply == PairingReply(name: "desktop", token: "abc"))
     }
 
     @Test func lostRepliesDifferFromUnsentRequests() {
@@ -181,7 +181,7 @@ struct PairingReplyTests {
 
     @Test func requestCarriesOnlyTheCode() throws {
         let request = try PairingClient.request(for: PairingLink(good))
-        #expect(request.url?.absoluteString == "http://100.118.120.62:9977/v1/pair")
+        #expect(request.url?.absoluteString == "http://100.101.102.103:9977/v1/pair")
         #expect(request.httpMethod == "POST")
         #expect(request.allHTTPHeaderFields == ["Content-Type": "application/json"])
         #expect(try JSONDecoder().decode([String: String].self, from: request.httpBody ?? Data()) == ["code": "abcdefgh23456789"])
@@ -221,7 +221,7 @@ struct PairingFlowTests {
 
     @Test func nothingIsSentBeforeTheTapAndTwoTapsSendOnce() async throws {
         let vault = MemoryVault([])
-        let model = model(vault, .success(PairingReply(name: "cachypc", token: "secret")))
+        let model = model(vault, .success(PairingReply(name: "desktop", token: "secret")))
         model.open(try #require(URL(string: good)))
         let pairing = try pairing(in: model)
         await Task.yield()
@@ -236,16 +236,16 @@ struct PairingFlowTests {
         #expect(pairing.phase == .done)
         #expect(model.sheet == nil)
         let saved = try vault.load()
-        #expect(saved.map(\.name) == ["cachypc"])
+        #expect(saved.map(\.name) == ["desktop"])
         #expect(saved.map(\.token) == ["secret"])
-        #expect(saved.map(\.address.fullText) == ["100.118.120.62:9977"])
+        #expect(saved.map(\.address.fullText) == ["100.101.102.103:9977"])
     }
 
     @Test func aSavedMachineIsUpdatedAndKeepsItsName() async throws {
-        let old = Machine(name: "My PC", address: try MachineAddress(host: "100.118.120.62"), token: "old")
+        let old = Machine(name: "My PC", address: try MachineAddress(host: "100.101.102.103"), token: "old")
         let other = Machine(name: "other", address: try MachineAddress(host: "other"), token: "x")
         let vault = MemoryVault([old, other])
-        let model = model(vault, .success(PairingReply(name: "cachypc", token: "new")))
+        let model = model(vault, .success(PairingReply(name: "desktop", token: "new")))
         try model.open(text: good)
         let pairing = try pairing(in: model)
         pairing.start()
@@ -255,17 +255,17 @@ struct PairingFlowTests {
 
     @Test func aWrappedNameIsCompletedByTheAgent() async throws {
         let vault = MemoryVault([])
-        let model = model(vault, .success(PairingReply(name: "cachypc-tower", token: "t")))
+        let model = model(vault, .success(PairingReply(name: "desktop-tower", token: "t")))
         try model.open(text: good)
         let pairing = try pairing(in: model)
         pairing.start()
         await pairing.task?.value
-        #expect(try vault.load().first?.name == "cachypc-tower")
+        #expect(try vault.load().first?.name == "desktop-tower")
     }
 
     @Test(arguments: [PairingProblem.expired, .used, .wrong, .oldAgent, .replyLost, .badReply, .slowDown(seconds: 30)])
     func failuresSaveNothingAndDoNotRepeat(problem: PairingProblem) async throws {
-        let old = Machine(name: "pc", address: try MachineAddress(host: "100.118.120.62"), token: "old")
+        let old = Machine(name: "pc", address: try MachineAddress(host: "100.101.102.103"), token: "old")
         let vault = MemoryVault([old])
         let model = model(vault, .failure(problem))
         try model.open(text: good)

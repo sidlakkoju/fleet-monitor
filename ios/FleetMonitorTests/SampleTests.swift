@@ -7,7 +7,7 @@ func sampleJSON(cores: Int = 4, load: Double = 1, total: Double = 16, available:
     let list = Array(repeating: "10.5", count: cores).joined(separator: ",")
     return Data("""
     {"v":1,"ts":1798163172000,"detail":false,
-     "host":{"name":"box","os":"linux","osName":"CachyOS","kernel":"7.3","cpuModel":"CPU","uptime":86400,"agent":"0.1.0"},
+     "host":{"name":"box","os":"linux","osName":"Arch Linux","kernel":"7.3","cpuModel":"CPU","uptime":86400,"agent":"0.1.0"},
      "cpu":{"total":12.5,"cores":[\(list)],"load":[\(load),1.0,0.9]},
      "mem":{"total":\(Int(total * gib)),"used":\(Int((total - available) * gib)),"available":\(Int(available * gib)),"cached":0,"swapTotal":0,"swapUsed":0},
      "disks":\(disks),"diskIO":[],"net":[]\(extra)}
@@ -35,7 +35,7 @@ struct SampleTests {
         ,"future":{"a":[1,null]},"battery":{"percent":80,"state":"discharging","minutes":240,"watts":9.5,"new":1},
         "gpus":[{"name":"RTX","util":13,"memUsed":10,"memTotal":20,"tempC":30,"watts":86,"wattsLimit":360,"fanPc":0,"clockMHz":2600,"x":true},{"name":"iGPU","util":0}],
         "temps":[{"label":"CPU package","c":64}],"fans":[{"label":"Fan 1","rpm":1987}],
-        "procs":{"total":812,"top":[{"pid":1,"name":"godot","user":"sid","cpu":143.2,"mem":18446744073709551615}]}
+        "procs":{"total":812,"top":[{"pid":1,"name":"blender","user":"alex","cpu":143.2,"mem":18446744073709551615}]}
         """
         let sample = try Sample.decode(sampleJSON(extra: extra))
         #expect(sample.battery?.minutes == 240)

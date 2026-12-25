@@ -10,6 +10,9 @@ bin="$HOME/.local/bin/fleet-agent"
 command -v go >/dev/null || { echo "Install Go first." >&2; exit 1; }
 ip=$(tailscale ip -4) || { echo "Tailscale is not running." >&2; exit 1; }
 
+# Some distributions stop Go from fetching the version that go.mod asks for.
+export GOTOOLCHAIN=auto
+
 version=$(git -C "$root" describe --always --dirty)
 mkdir -p "$conf" "$HOME/.local/bin" "$HOME/.config/systemd/user"
 chmod 700 "$conf"
@@ -38,7 +41,7 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
   if code=$(curl -s -m 3 -o /dev/null -w '%{http_code}' "http://$ip:$port/v1/status") && [[ $code == 401 ]]; then
     echo "fleet-agent $version is listening on $ip:$port"
     echo "Token file: $conf/token"
-    echo "To add it to the app, run: $bin -pair-code"
+    echo "To add it to the app, run: $bin -pair"
     if systemctl is-active --quiet ufw; then
       echo "ufw is on. Allow the tailnet in once with:"
       echo "  sudo ufw allow in on tailscale0 to any port $port proto tcp comment 'Fleet Monitor'"

@@ -1,20 +1,27 @@
 #!/bin/zsh
-# Build the iOS app from a commit on origin/main. Only --upload sends it to
-# internal TestFlight. Runs on the Mac with the signing identity and the App
-# Store Connect team key that phone-racer's tools/ios/testflight.sh also uses.
+# Build the iOS app from a commit on origin/main. Only --upload sends it to App
+# Store Connect, where the build can go to internal and external testers.
+#
+# Needs xcodegen, and in the environment:
+#   DEVELOPMENT_TEAM  Apple team ID
+#   ASC_KEY_DIR       folder with one App Store Connect team key, AuthKey_<ID>.p8,
+#                     and its issuer ID in a file named issuer-id
+#                     (default: ~/.config/fleet-monitor/app-store-connect)
 set -euo pipefail
 umask 077
 if [[ $# -lt 1 || $# -gt 2 || ( $# -eq 2 && $2 != --upload ) ]]; then
   echo "usage: $0 <commit> [--upload]" >&2
   exit 2
 fi
+team_id=${DEVELOPMENT_TEAM:-}
+[[ -n $team_id ]] || { echo "Set DEVELOPMENT_TEAM to your Apple team ID." >&2; exit 2; }
 root=${0:A:h:h}
 cd "$root"
 git fetch -q origin main
 commit=$(git rev-parse --verify --end-of-options "$1^{commit}")
 git merge-base --is-ancestor "$commit" origin/main || { echo "Push the commit to main first." >&2; exit 1; }
 
-key_dir="$HOME/.config/phone-racer/testflight"
+key_dir="${ASC_KEY_DIR:-$HOME/.config/fleet-monitor/app-store-connect}"
 keys=("$key_dir"/AuthKey_*.p8(N))
 if (( ${#keys} != 1 )) || [[ ! -r "$key_dir/issuer-id" ]]; then
   echo "Expected one AuthKey_<ID>.p8 and issuer-id in $key_dir" >&2
@@ -41,14 +48,14 @@ if [[ ! -d "$archive" ]]; then
   xcodegen generate -q
   xcodebuild -project FleetMonitor.xcodeproj -scheme FleetMonitor -configuration Release \
     -destination 'generic/platform=iOS' -derivedDataPath "$work/dd" "${auth[@]}" \
-    -archivePath "$work/FleetMonitor.xcarchive" -quiet archive
+    -archivePath "$work/FleetMonitor.xcarchive" DEVELOPMENT_TEAM="$team_id" -quiet archive
   mv "$work/FleetMonitor.xcarchive" "$archive"
 fi
 
 info="$archive/Info.plist"
 bundle=$(plutil -extract ApplicationProperties.CFBundleIdentifier raw "$info")
 team=$(plutil -extract ApplicationProperties.Team raw "$info")
-if [[ $team != P3X24UJSH2 || $bundle != com.sidlakkoju.fleetmonitor ]]; then
+if [[ $team != $team_id || $bundle != com.sidlakkoju.fleetmonitor ]]; then
   echo "Unexpected team or bundle in $archive" >&2
   exit 1
 fi
@@ -65,9 +72,8 @@ plutil -create xml1 "$plist"
 plutil -insert method -string app-store-connect "$plist"
 plutil -insert destination -string upload "$plist"
 plutil -insert signingStyle -string automatic "$plist"
-plutil -insert teamID -string P3X24UJSH2 "$plist"
+plutil -insert teamID -string "$team_id" "$plist"
 plutil -insert manageAppVersionAndBuildNumber -bool true "$plist"
-plutil -insert testFlightInternalTestingOnly -bool true "$plist"
 xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$plist" -exportPath "$work/export" "${auth[@]}" 2>&1 |
   sed "s/$issuer/<issuer>/g; s/$key_id/<key id>/g"
 python3 - "$info" <<'PY'

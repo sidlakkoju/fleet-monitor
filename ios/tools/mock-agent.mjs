@@ -23,12 +23,12 @@ function cores(count, t, base) {
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length
 
 const procNames = {
-  linux: ['godot', 'firefox', 'node', 'plasmashell', 'kwin_wayland', 'claude', 'pipewire', 'postgres', 'rustc', 'cargo',
+  linux: ['blender', 'firefox', 'node', 'plasmashell', 'kwin_wayland', 'mpd', 'pipewire', 'postgres', 'rustc', 'cargo',
     'sshd', 'tailscaled', 'systemd', 'Xwayland', 'fleet-agent', 'docker', 'containerd', 'python3', 'code', 'electron',
     'baloo_file', 'NetworkManager', 'dbus-broker', 'bluetoothd', 'cupsd', 'steam', 'steamwebhelper', 'gamescope', 'zsh',
     'nvidia-persistenced', 'kworker/12:1-events', 'journald', 'udevd', 'polkitd', 'wireplumber', 'krunner', 'konsole',
     'fish', 'btop', 'mpv'],
-  mac: ['WindowServer', 'Xcode', 'Simulator', 'claude', 'node', 'Google Chrome Helper (Renderer)', 'kernel_task', 'mds_stores',
+  mac: ['WindowServer', 'Xcode', 'Simulator', 'Preview', 'node', 'Google Chrome Helper (Renderer)', 'kernel_task', 'mds_stores',
     'Finder', 'Safari', 'com.apple.WebKit.WebContent', 'SourceKitService', 'swift-frontend', 'tailscaled', 'launchd',
     'coreaudiod', 'bluetoothd', 'Terminal', 'zsh', 'Dock', 'fleet-agent', 'Spotlight', 'photoanalysisd', 'cloudd',
     'Messages', 'Mail', 'Music', 'trustd', 'logd', 'fseventsd', 'corespotlightd', 'sharingd', 'rapportd', 'cfprefsd',
@@ -40,7 +40,7 @@ const procs = (kind, t, total) => ({
   top: procNames[kind].map((name, i) => ({
     pid: 400 + i * 1373 % 98000,
     name,
-    user: i % 6 === 0 ? 'root' : 'sid',
+    user: i % 6 === 0 ? 'root' : 'alex',
     cpu: round(clamp((i === 0 ? 143 : 64 / (i + 1)) * (0.6 + 0.8 * wave(t, 11 + i, i)) + jitter(1), 0, 2400)),
     mem: Math.round((i % 7 === 1 ? 2.6 : 5 / (i + 6)) * GiB * (0.97 + 0.06 * wave(t, 40, i))),
   })),
@@ -51,20 +51,20 @@ function linux(detail) {
   const list = cores(24, t, 0.12 + 0.55 * wave(t, 70) ** 2)
   const sample = {
     v: 1, ts: Date.now(), detail,
-    host: { name: 'cachypc', os: 'linux', osName: 'CachyOS', kernel: '7.3.8-1-cachyos', cpuModel: 'Intel Core Ultra 9 285', uptime: 1123200 + Math.floor(t), agent: 'mock' },
+    host: { name: 'desktop', os: 'linux', osName: 'Arch Linux', kernel: '7.3.8-arch1-1', cpuModel: 'Intel Core Ultra 9 285', uptime: 1123200 + Math.floor(t), agent: 'mock' },
     cpu: { total: round(mean(list)), cores: list, freqMHz: Math.round(2400 + 2600 * wave(t, 30)), load: [round(4 + 6 * wave(t, 70), 2), 5.31, 3.98] },
     mem: { total: 64 * GiB, used: Math.round((21 + 7 * wave(t, 90)) * GiB), available: Math.round((40 - 7 * wave(t, 90)) * GiB), cached: 14 * GiB, swapTotal: 16 * GiB, swapUsed: Math.round(0.4 * GiB) },
     disks: [
       { mount: '/', device: '/dev/nvme0n1p2', fs: 'btrfs', total: 931 * GiB, used: 402 * GiB, free: 529 * GiB },
       { mount: '/boot', device: '/dev/nvme0n1p1', fs: 'vfat', total: 2 * GiB, used: Math.round(0.31 * GiB), free: Math.round(1.69 * GiB) },
-      { mount: '/mnt/windows', device: '/dev/nvme1n1p3', fs: 'ntfs3', total: 1862 * GiB, used: 1794 * GiB, free: 68 * GiB },
+      { mount: '/mnt/media', device: '/dev/nvme1n1p3', fs: 'ext4', total: 1862 * GiB, used: 1794 * GiB, free: 68 * GiB },
     ],
     diskIO: [
       { device: 'nvme0n1', read: Math.round(180 * MiB * wave(t, 21) ** 4), write: Math.round(95 * MiB * wave(t, 14, 1) ** 4) },
       { device: 'nvme1n1', read: 0, write: Math.round(3 * MiB * wave(t, 33) ** 6) },
     ],
     net: [
-      { name: 'enp130s0', rx: Math.round(42 * MiB * wave(t, 26) ** 3 + 9000), tx: Math.round(6 * MiB * wave(t, 17, 2) ** 3 + 4000), rxTotal: 812 * GiB, txTotal: 96 * GiB, virtual: false },
+      { name: 'eth0', rx: Math.round(42 * MiB * wave(t, 26) ** 3 + 9000), tx: Math.round(6 * MiB * wave(t, 17, 2) ** 3 + 4000), rxTotal: 812 * GiB, txTotal: 96 * GiB, virtual: false },
       { name: 'wlan0', rx: 0, tx: 0, rxTotal: 0, txTotal: 0, virtual: false },
       { name: 'tailscale0', rx: Math.round(400 * 1024 * wave(t, 12)), tx: Math.round(900 * 1024 * wave(t, 9)), rxTotal: 9 * GiB, txTotal: 21 * GiB, virtual: true },
       { name: 'docker0', rx: 0, tx: 0, rxTotal: 120 * MiB, txTotal: 88 * MiB, virtual: true },
@@ -73,7 +73,7 @@ function linux(detail) {
   }
   if (detail) {
     sample.gpus = [{ name: 'NVIDIA GeForce RTX 5080', util: round(clamp(100 * wave(t, 45) ** 2 + jitter(6), 0, 100)), memUsed: Math.round((3 + 6 * wave(t, 80)) * GiB), memTotal: 16 * GiB, unified: false, tempC: Math.round(38 + 30 * wave(t, 90)), watts: round(40 + 250 * wave(t, 45) ** 2), wattsLimit: 360, fanPc: Math.round(45 * wave(t, 90)), clockMHz: Math.round(600 + 2000 * wave(t, 45)) }]
-    sample.temps = [{ label: 'CPU package', c: round(46 + 38 * wave(t, 70)) }, { label: 'NVMe Samsung 9100 PRO', c: 47.9 }, { label: 'NVMe WD_BLACK SN850X', c: 41.2 }, { label: 'Wi-Fi', c: 39 }, { label: 'DIMM 1', c: 44.5 }, { label: 'DIMM 2', c: 45.3 }]
+    sample.temps = [{ label: 'CPU package', c: round(46 + 38 * wave(t, 70)) }, { label: 'NVMe drive 1', c: 47.9 }, { label: 'NVMe drive 2', c: 41.2 }, { label: 'Wi-Fi', c: 39 }, { label: 'DIMM 1', c: 44.5 }, { label: 'DIMM 2', c: 45.3 }]
     sample.fans = [{ label: 'CPU fan', rpm: Math.round(900 + 900 * wave(t, 70)) }, { label: 'Chassis fan', rpm: 742 }, { label: 'Pump', rpm: 2810 }]
     sample.procs = procs('linux', t, 612)
   }
@@ -85,16 +85,16 @@ function mac(detail) {
   const list = cores(10, t, 0.1 + 0.4 * wave(t, 50) ** 2)
   const sample = {
     v: 1, ts: Date.now(), detail,
-    host: { name: 'macbook-pro', os: 'darwin', osName: 'macOS 27.2', kernel: '27.2.0', cpuModel: 'Apple M1 Pro', uptime: 187000 + Math.floor(t), agent: 'mock' },
-    cpu: { total: round(mean(list)), cores: list, load: [round(14 + 3 * wave(t, 60), 2), 9.02, 6.4] },
-    mem: { total: 16 * GiB, used: Math.round((14.4 + 0.5 * wave(t, 35)) * GiB), available: Math.round((1.3 - 0.5 * wave(t, 35)) * GiB), cached: Math.round(2.1 * GiB), swapTotal: 4 * GiB, swapUsed: Math.round((2.4 + 0.6 * wave(t, 100)) * GiB) },
-    disks: [{ mount: '/', device: '/dev/disk3s1', fs: 'apfs', total: Math.round(460.4 * GiB), used: Math.round(436.1 * GiB), free: Math.round(24.3 * GiB) }],
+    host: { name: 'laptop', os: 'darwin', osName: 'macOS 27.2', kernel: '27.2.0', cpuModel: 'Apple M1 Pro', uptime: 187000 + Math.floor(t), agent: 'mock' },
+    cpu: { total: round(mean(list)), cores: list, load: [round(3 + 2 * wave(t, 60), 2), 3.41, 2.87] },
+    mem: { total: 16 * GiB, used: Math.round((9.6 + 0.8 * wave(t, 35)) * GiB), available: Math.round((6.2 - 0.8 * wave(t, 35)) * GiB), cached: Math.round(3.4 * GiB), swapTotal: 4 * GiB, swapUsed: Math.round((0.6 + 0.2 * wave(t, 100)) * GiB) },
+    disks: [{ mount: '/', device: '/dev/disk3s1', fs: 'apfs', total: Math.round(460.4 * GiB), used: Math.round(287.2 * GiB), free: Math.round(173.2 * GiB) }],
     diskIO: [{ device: 'disk0', read: Math.round(60 * MiB * wave(t, 19) ** 5), write: Math.round(110 * MiB * wave(t, 23, 2) ** 5) }],
     net: [
       { name: 'en0', rx: Math.round(4 * MiB * wave(t, 22) ** 3 + 2000), tx: Math.round(900 * 1024 * wave(t, 15) ** 3 + 1200), rxTotal: 44 * GiB, txTotal: 12 * GiB, virtual: false },
       { name: 'utun4', rx: 82000, tx: 41000, rxTotal: 2 * GiB, txTotal: GiB, virtual: true },
     ],
-    battery: { percent: Math.max(5, 18 - Math.floor(t / 300)), state: 'discharging', minutes: 41, watts: round(17 + 6 * wave(t, 30)), cycles: 312, healthPc: 86 },
+    battery: { percent: Math.max(5, 64 - Math.floor(t / 300)), state: 'discharging', minutes: 212, watts: round(10 + 5 * wave(t, 30)), cycles: 312, healthPc: 86 },
   }
   if (detail) {
     sample.gpus = [{ name: 'Apple M1 Pro', util: round(100 * wave(t, 33) ** 3), memUsed: Math.round((0.9 + 0.7 * wave(t, 60)) * GiB), unified: true, watts: round(1 + 11 * wave(t, 33) ** 3) }]

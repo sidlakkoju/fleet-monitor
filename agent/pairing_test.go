@@ -172,13 +172,13 @@ func TestPairFileHoldsNoSecret(t *testing.T) {
 }
 
 func TestSetupCode(t *testing.T) {
-	s := setupCode("Sid's Mac & co", netip.MustParseAddr("100.64.0.1"), 9977, "abc")
+	s := setupCode("Alex's Mac & co", netip.MustParseAddr("100.64.0.1"), 9977, "abc")
 	u, err := url.Parse(s)
 	if err != nil || u.Scheme != "fleety" || u.Host != "pair" || strings.ContainsAny(s, " \n") {
 		t.Fatal(s, err)
 	}
 	q := u.Query()
-	if q.Get("host") != "100.64.0.1" || q.Get("port") != "9977" || q.Get("code") != "abc" || q.Get("name") != "Sid's Mac & co" {
+	if q.Get("host") != "100.64.0.1" || q.Get("port") != "9977" || q.Get("code") != "abc" || q.Get("name") != "Alex's Mac & co" {
 		t.Fatal(s)
 	}
 }
