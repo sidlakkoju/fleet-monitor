@@ -2,7 +2,7 @@ import Charts
 import SwiftUI
 
 struct EnergyPanel: View {
-    var tracks: [Track]
+    var tracks: [HistoryTrack]
     var color: (String) -> Color
     var range: HistoryRange
     var span: ClosedRange<Date>
@@ -18,7 +18,7 @@ struct EnergyPanel: View {
         return (sums.values.max() ?? 0) < 1000 ? ("Wh", 1) : ("kWh", 1000)
     }
 
-    private var picked: Track.Point? { selected.flatMap { date in tracks.lazy.compactMap { $0.point(at: date) }.first } }
+    private var picked: HistoryTrack.Point? { selected.flatMap { date in tracks.lazy.compactMap { $0.point(at: date) }.first } }
 
     var body: some View {
         let unit = unit
@@ -51,7 +51,7 @@ struct EnergyPanel: View {
 struct LinePanel: View {
     var title: String
     var accent: Color
-    var tracks: [Track]
+    var tracks: [HistoryTrack]
     var color: (String) -> Color
     var range: HistoryRange
     var span: ClosedRange<Date>
@@ -63,7 +63,7 @@ struct LinePanel: View {
     @State private var selected: Date?
     @ScaledMetric(relativeTo: .footnote) private var height = 150.0
 
-    private var picked: Track.Point? { selected.flatMap { date in tracks.lazy.compactMap { $0.point(at: date) }.first } }
+    private var picked: HistoryTrack.Point? { selected.flatMap { date in tracks.lazy.compactMap { $0.point(at: date) }.first } }
 
     var body: some View {
         let picked = picked
@@ -93,7 +93,7 @@ struct LinePanel: View {
     }
 
     @ChartContentBuilder
-    private func marks(_ track: Track, _ run: [Track.Point], _ key: String) -> some ChartContent {
+    private func marks(_ track: HistoryTrack, _ run: [HistoryTrack.Point], _ key: String) -> some ChartContent {
         ForEach(run) { point in
             if run.count == 1 {
                 PointMark(x: .value("Time", point.middle), y: .value(track.name, point.value))

@@ -19,7 +19,7 @@ struct HistoryView: View {
         var color: Color
         var history: EnergyHistory
         var id: Machine.ID { state.id }
-        var name: String { state.machine.name }
+        @MainActor var name: String { state.machine.name }
     }
 
     private var states: [MachineState] {
@@ -101,10 +101,10 @@ struct HistoryView: View {
             .id("Summary")
         if total?.power != nil {
             EnergyPanel(tracks: history.parts.map { part in
-                Track(id: part.id, name: part.name, isEstimate: !part.measured, buckets: history.bars) { $0.power?.wh[part.id] }
+                HistoryTrack(id: part.id, name: part.name, isEstimate: !part.measured, buckets: history.bars) { $0.power?.wh[part.id] }
             }, color: Theme.part, range: range, span: history.span, price: price)
             .id("Energy")
-            LinePanel(title: "power", accent: Theme.sensors, tracks: [Track(id: "power", name: "Power", buckets: history.series) { $0.power?.watts }],
+            LinePanel(title: "power", accent: Theme.sensors, tracks: [HistoryTrack(id: "power", name: "Power", buckets: history.series) { $0.power?.watts }],
                       color: { _ in Theme.partSystem }, range: range, span: history.span, fills: true,
                       average: { _ in total?.power?.watts }, format: { Units.watts($0).trimmed })
                 .id("Power")
@@ -120,10 +120,10 @@ struct HistoryView: View {
         logNote(history.since)
     }
 
-    private func usage(_ history: EnergyHistory) -> [Track] {
-        [Track(id: "cpu", name: "CPU", buckets: history.series) { $0.cpu },
-         Track(id: "gpu", name: "GPU", buckets: history.series) { $0.gpu },
-         Track(id: "memory", name: "Memory", buckets: history.series) { $0.mem }].filter { !$0.points.isEmpty }
+    private func usage(_ history: EnergyHistory) -> [HistoryTrack] {
+        [HistoryTrack(id: "cpu", name: "CPU", buckets: history.series) { $0.cpu },
+         HistoryTrack(id: "gpu", name: "GPU", buckets: history.series) { $0.gpu },
+         HistoryTrack(id: "memory", name: "Memory", buckets: history.series) { $0.mem }].filter { !$0.points.isEmpty }
     }
 
     private func facts(_ history: EnergyHistory) -> [Fact] {
@@ -163,17 +163,17 @@ struct HistoryView: View {
             .id("Summary")
         if !powered.isEmpty {
             EnergyPanel(tracks: powered.map { entry in
-                Track(id: entry.id.uuidString, name: entry.name, buckets: entry.history.bars) { $0.power == nil ? nil : $0.wh }
+                HistoryTrack(id: entry.id.uuidString, name: entry.name, buckets: entry.history.bars) { $0.power == nil ? nil : $0.wh }
             }, color: color, range: range, span: span, price: price)
             .id("Energy")
             LinePanel(title: "power", accent: Theme.sensors, tracks: powered.map { entry in
-                Track(id: entry.id.uuidString, name: entry.name, buckets: entry.history.series) { $0.power?.watts }
+                HistoryTrack(id: entry.id.uuidString, name: entry.name, buckets: entry.history.series) { $0.power?.watts }
             }, color: color, range: range, span: span,
                       average: { id in entries.first { $0.id.uuidString == id }?.history.total?.power?.watts }, format: { Units.watts($0).trimmed })
                 .id("Power")
         }
         LinePanel(title: "cpu", accent: Theme.cpu, tracks: entries.map { entry in
-            Track(id: entry.id.uuidString, name: entry.name, buckets: entry.history.series) { $0.cpu }
+            HistoryTrack(id: entry.id.uuidString, name: entry.name, buckets: entry.history.series) { $0.cpu }
         }, color: color, range: range, span: span, ceiling: 100,
                   average: { id in entries.first { $0.id.uuidString == id }?.history.total?.cpu }, format: { Units.percent($0).trimmed })
             .id("Usage")

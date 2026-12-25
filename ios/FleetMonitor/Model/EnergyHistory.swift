@@ -97,7 +97,7 @@ struct EnergyHistory: Decodable, Equatable, Sendable {
 }
 
 /// One line or one colour of a stacked bar.
-struct Track: Identifiable, Equatable, Sendable {
+struct HistoryTrack: Identifiable, Equatable, Sendable {
     struct Point: Equatable, Sendable, Identifiable {
         var start: Date
         var end: Date

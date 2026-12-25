@@ -32,12 +32,12 @@ struct HistoryTests {
     }
 
     @Test func linesBreakAtGaps() throws {
-        let track = Track(id: "cpu", name: "CPU", buckets: try history().series) { $0.cpu }
+        let track = HistoryTrack(id: "cpu", name: "CPU", buckets: try history().series) { $0.cpu }
         #expect(track.runs.map(\.count) == [2, 1])
         #expect(track.point(at: Date(timeIntervalSince1970: 1_003_600))?.value == 2)
         #expect(track.point(at: Date(timeIntervalSince1970: 1_007_500)) == nil)
         #expect(track.sum == 7)
-        #expect(Track(id: "gpu", name: "GPU", buckets: try history().series) { $0.gpu }.points.isEmpty)
+        #expect(HistoryTrack(id: "gpu", name: "GPU", buckets: try history().series) { $0.gpu }.points.isEmpty)
     }
 
     @Test func monthlyRateCountsOnlyLoggedTime() throws {

@@ -160,5 +160,3 @@ func (n *nvml) read() []GPU {
 	}
 	return out
 }
-
-func ptr[T any](v T) *T { return &v }
