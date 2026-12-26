@@ -8,6 +8,32 @@ The iPhone, Mac and Linux apps show the same things in the same words. Change th
 - **All devices** and every device page have a switch at the top right: **Performance | Energy**. It keeps the device that is open. There is no "Live" or "History".
 - On the iPhone the overview and each device page link to **Energy**.
 
+## Setting up this computer
+
+The Mac and Linux downloads bring the agent with them. Nobody needs a terminal.
+
+A dialog titled **Set up this computer** opens by itself the first time, unless an agent already runs here. It is also in the settings, under **This computer**. It has two switches, both off at first:
+
+- **Background monitoring**: `Keeps the energy history and lets your other devices see this computer.`
+- **AI usage**: `Shows what is left of your Claude, Codex and Grok plans.` Below it, the tools it found: `Found Claude, Codex`, or `No Claude Code, Codex or Grok Build login found`. Turning this on turns background monitoring on too, because the agent does the reading.
+
+A switch acts at once and shows a spinner until it is done. It shows what is really running, so a failed change flips it back and says why below it.
+
+Steps that need the person appear below the switches, one row each, only while they are needed. A row has a short reason and one button, and goes away by itself once it is done:
+
+| When | Row | Button |
+|---|---|---|
+| Tailscale is missing | `Install Tailscale to reach this computer from your other devices.` | **Get Tailscale** |
+| Tailscale is not connected | `Connect Tailscale to reach this computer from your other devices.` | **Open Tailscale** (Mac), none on Linux |
+| macOS wants approval | `Allow Fleety in the background: turn on Fleety in Login Items.` | **Open System Settings** |
+| Linux keeps power readings from the user | `Allow Fleety to read the power sensors. Asks for your password once.` | **Allow** |
+
+When the agent answers, a last row says `See this computer on your iPhone.` with the button **Show code**. It shows a QR code and `Scan this in Fleety. It works once, for 10 minutes.`
+
+The button at the bottom reads **Done**, or **Not now** while both switches are off. Closing it never undoes anything.
+
+An app that brings a newer agent than the one it installed replaces it without asking. It leaves an agent alone that came from the install script, until background monitoring is switched off and on.
+
 ## Device card
 
 The rows are cpu, mem, disk, batt, net and power. The power row is the live reading and the energy since midnight on that device, with its cost at the price in the settings:

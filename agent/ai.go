@@ -116,25 +116,32 @@ func NewAICollector(home, configDir, dataDir string) *AICollector {
 
 func aiSwitchFile(configDir string) string { return filepath.Join(configDir, "ai-usage") }
 
-// setAIUsage turns the collector on or off. A running agent notices within a minute.
-func setAIUsage(configDir, to string) error {
+func switchAIUsage(configDir string, on bool) error {
 	file := aiSwitchFile(configDir)
-	switch to {
-	case "on":
+	if on {
 		if err := os.MkdirAll(configDir, 0o700); err != nil {
 			return err
 		}
-		if err := os.WriteFile(file, nil, 0o600); err != nil {
-			return err
-		}
-		fmt.Println("AI usage is on. Within a minute the agent starts to read your plan limits with the logins of\nClaude Code, Codex and Grok Build on this machine, if there are any. Turn it off with -ai-usage off.")
-	case "off":
-		if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		fmt.Println("AI usage is off.")
-	default:
+		return os.WriteFile(file, nil, 0o600)
+	}
+	if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// setAIUsage turns the collector on or off. A running agent notices within a minute.
+func setAIUsage(configDir, to string) error {
+	if to != "on" && to != "off" {
 		return errors.New("use -ai-usage on or -ai-usage off")
+	}
+	if err := switchAIUsage(configDir, to == "on"); err != nil {
+		return err
+	}
+	if to == "on" {
+		fmt.Println("AI usage is on. Within a minute the agent starts to read your plan limits with the logins of\nClaude Code, Codex and Grok Build on this machine, if there are any. Turn it off with -ai-usage off.")
+	} else {
+		fmt.Println("AI usage is off.")
 	}
 	return nil
 }
