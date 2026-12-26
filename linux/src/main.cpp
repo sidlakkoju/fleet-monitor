@@ -5,6 +5,7 @@
 #include "localagent.h"
 #include "palette.h"
 #include "session.h"
+#include "setup.h"
 #include "tray.h"
 #include "units.h"
 #include "version.h"
@@ -100,11 +101,13 @@ int main(int argc, char **argv)
     FleetModel model(vault, &settings, &remote, localSource, LocalAgent::machine(), LocalAgent::hosts());
     model.setHosts(&LocalAgent::hosts);
     model.load();
+    Setup setup(LocalAgent::findProgram(), &settings);
 
     Units units;
     Palette palette;
     qmlRegisterSingletonInstance("Fleety.Core", 1, 0, "Fleet", &model);
     qmlRegisterSingletonInstance("Fleety.Core", 1, 0, "Settings", &settings);
+    qmlRegisterSingletonInstance("Fleety.Core", 1, 0, "Setup", &setup);
     qmlRegisterSingletonInstance("Fleety.Core", 1, 0, "Units", &units);
     qmlRegisterSingletonInstance("Fleety.Core", 1, 0, "Colors", &palette);
     qmlRegisterUncreatableType<MachineState>("Fleety.Core", 1, 0, "MachineState", {});
@@ -152,9 +155,20 @@ int main(int argc, char **argv)
                 model.openLink(urls.first().toString(QUrl::FullyEncoded));
         });
 
+        QObject::connect(&setup, &Setup::wanted, &model, [&model] {
+            if (model.sheet().isEmpty())
+                model.showSheet("setup");
+        });
+        QObject::connect(&setup, &Setup::finished, &model, [&model](const QString &action) {
+            if (action.startsWith("ai-") || action.startsWith("monitoring-"))
+                model.reload();
+        });
+
         window->show();
         if (!firstLink.isEmpty())
             model.openLink(firstLink);
+        if (localSource)
+            setup.start();
 #ifdef FLEETY_DEBUG
         QObject::connect(window, SIGNAL(panelWanted()), &tray, SLOT(showPanel()));
         Debug::apply(&model, &engine);

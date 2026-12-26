@@ -52,8 +52,8 @@ Scroller {
             width: Math.min(parent.width, 420)
             anchors.horizontalCenter: parent.horizontalCenter
             horizontalAlignment: Text.AlignHCenter
-            text: "Run this on a machine where you use Claude Code, Codex or Grok Build. The limits and tokens show up here a minute later."
+            text: "Turn this on where you use Claude Code, Codex or Grok Build. The limits and tokens show up here a minute later."
         }
-        CommandText { command: "~/.local/bin/fleet-agent -ai-usage on"; anchors.horizontalCenter: parent.horizontalCenter }
+        Button { text: "Set up AI usage"; anchors.horizontalCenter: parent.horizontalCenter; onClicked: Fleet.showSheet("setup") }
     }
 }

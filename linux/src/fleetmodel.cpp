@@ -539,6 +539,13 @@ QString FleetModel::historyRange() const
     return page == "energy" ? m_settings->energyRange() : page == "detail" ? m_settings->loadRange() : QString();
 }
 
+void FleetModel::reload()
+{
+    m_historyKey.clear();
+    m_aiKey.clear();
+    syncLoads();
+}
+
 void FleetModel::loadHistory()
 {
     delete std::exchange(m_historyLoad, new QObject(this));

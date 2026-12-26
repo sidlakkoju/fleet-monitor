@@ -7,6 +7,7 @@ endfunction()
 
 fleety_test(linktest)
 fleety_test(readingtest)
+fleety_test(setuptest)
 fleety_test(storetest)
 fleety_test(modeltest)
 fleety_test(networktest)
