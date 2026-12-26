@@ -12,6 +12,7 @@ final class Pairing: Identifiable {
     typealias Exchange = @Sendable (PairingLink) async throws(PairingProblem) -> PairingReply
 
     let link: PairingLink
+    let isShared: Bool
     private(set) var phase = Phase.ready
     private(set) var retryAt: Date?
 
@@ -22,9 +23,10 @@ final class Pairing: Identifiable {
     @ObservationIgnored private let save: @MainActor (PairingReply) -> Bool
     @ObservationIgnored private(set) var task: Task<Void, Never>?
 
-    init(link: PairingLink, exchange: @escaping Exchange, isReady: @escaping @MainActor () -> Bool,
+    init(link: PairingLink, isShared: Bool = false, exchange: @escaping Exchange, isReady: @escaping @MainActor () -> Bool,
          save: @escaping @MainActor (PairingReply) -> Bool) {
         self.link = link
+        self.isShared = isShared
         self.exchange = exchange
         self.isReady = isReady
         self.save = save

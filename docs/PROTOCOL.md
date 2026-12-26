@@ -1,6 +1,6 @@
 # Agent protocol, version 1
 
-Plain HTTP on the machine's Tailscale IPv4 address, TCP port **9977**. Tailscale (WireGuard) encrypts the traffic. Every request except `POST /v1/pair`, the WebSocket upgrade included, needs `Authorization: Bearer <token>`; anything else gets `401`. The API only reads metrics.
+Plain HTTP on the machine's Tailscale IPv4 address, TCP port **9977**. Tailscale (WireGuard) encrypts the traffic. Every request except `POST /v1/pair`, the WebSocket upgrade included, needs `Authorization: Bearer <token>`; anything else gets `401`. The API only reads metrics, apart from the three `POST` routes for pairing and sharing.
 
 | Route | Purpose |
 |---|---|
@@ -11,6 +11,8 @@ Plain HTTP on the machine's Tailscale IPv4 address, TCP port **9977**. Tailscale
 | `GET /v1/tokens?range=day\|week\|month&tz=<IANA name>` | Tokens used by Claude Code, Codex and Grok Build. See below. `404` from an agent that is too old. |
 | `GET /v1/status` | `{sampling, clients, detail, samples, agent}`. Never triggers sampling; used to check that the agent went idle. |
 | `POST /v1/pair` | Trades a one-time setup code for the token. See below. |
+| `POST /v1/pair-code` | Makes a setup code for this machine. See Sharing. `404` from an agent that is too old. |
+| `POST /v1/offers` | Leaves a setup code of another machine for the app on this one. See Sharing. `404` from an agent that is too old. |
 
 ## Pairing with a setup code
 
@@ -20,7 +22,7 @@ Plain HTTP on the machine's Tailscale IPv4 address, TCP port **9977**. Tailscale
 fleety://pair?host=100.101.102.103&port=9977&code=<16 characters>&name=desktop
 ```
 
-It holds a random one-time secret, never the token. The secret works once, for 10 minutes, and only the newest one counts. Unknown query items must be ignored and `name` may be missing. `code` is lowercase letters and digits; treat it as opaque (1 to 64 characters of `a-z0-9`).
+It holds a random one-time secret, never the token. The secret works once, for 10 minutes, and only the newest printed one counts. Unknown query items must be ignored and `name` may be missing. `code` is lowercase letters and digits; treat it as opaque (1 to 64 characters of `a-z0-9`).
 
 The app shows the name and host, and after the user confirms it sends, without an `Authorization` header:
 
@@ -39,6 +41,22 @@ Content-Type: application/json
 | 429 | `{"error": "slow_down"}` | Five failed tries within a minute. All tries are refused until `Retry-After` seconds have passed. |
 | 400, 415, 500 | `{"error": "..."}` | Malformed request, or the agent could not record the use. |
 | 401 | plain text | An older agent without this route. Update it. |
+
+## Sharing
+
+A device that knows machines A and B can pass A on to the app on B:
+
+1. `POST /v1/pair-code` to A, with A's token. The reply is `{"v": 1, "name": "desktop", "code": "...", "secs": 600}`. The code works once at `POST /v1/pair`, like a printed one. The agent keeps the hashes of the last 16 in memory, so several can be open at once, they do not replace a printed code, and a restart forgets them.
+2. `POST /v1/offers` to B, with B's token and `{"link": "fleety://pair?..."}`, the link to A with that code.
+
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | `{"v": 1}` | The offer waits for the app. A newer one for the same address replaces it. |
+| 409 | `{"error": "no_app"}` | No app on this machine takes offers. |
+| 429 | `{"error": "full"}` | Eight offers for other machines wait already. |
+| 400, 500 | `{"error": "..."}` | Not a setup link, or the agent could not save it. |
+
+The agent writes `{"link": "...", "expires": <Unix seconds>}` to a file in `~/.config/fleet-monitor/inbox/`, mode 600. The app makes that folder to say that it takes offers. It deletes each file as it reads it, drops expired ones, and asks the user before it pairs. No route returns offers, so B's token does not give access to A.
 
 ## Lifecycle
 

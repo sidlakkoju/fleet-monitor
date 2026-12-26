@@ -95,6 +95,15 @@ struct MachineForm: View {
                     Label("\(problem.title). \(problem.text)", systemImage: "xmark.circle.fill").foregroundStyle(Theme.critical)
                 }
             }
+            #if os(iOS)
+            if let machine {
+                Section {
+                    NavigationLink(value: SettingsRoute.share(machine.id)) {
+                        Label("Share with another device", systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
+            #endif
             if machine != nil {
                 Section { Button("Delete machine", role: .destructive) { asksToDelete = true } }
             }

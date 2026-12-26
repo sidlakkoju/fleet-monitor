@@ -84,6 +84,7 @@ enum Route: Hashable {
 enum SettingsRoute: Hashable {
     case add, scan, paste
     case edit(Machine.ID)
+    case share(Machine.ID)
 }
 
 enum FleetSheet: Identifiable {
@@ -299,10 +300,19 @@ final class FleetModel: ActivityDriver {
     func open(text: String) throws(SetupLink.Problem) {
         switch try SetupLink(in: text) {
         case .add(let link): sheet = .link(link)
-        case .pair(let link):
-            sheet = .pair(Pairing(link: link, exchange: exchange, isReady: { [weak self] in self?.isReady() ?? false },
-                                  save: { [weak self] in self?.finish(link, with: $0) ?? false }))
+        case .pair(let link): confirm(link)
         }
+    }
+
+    func receive(_ link: PairingLink) { confirm(link, isShared: true) }
+
+    private func confirm(_ link: PairingLink, isShared: Bool = false) {
+        sheet = .pair(Pairing(link: link, isShared: isShared, exchange: exchange, isReady: { [weak self] in self?.isReady() ?? false },
+                              save: { [weak self] in self?.finish(link, with: $0) ?? false }))
+    }
+
+    func shareTargets(for machine: Machine) -> [Machine] {
+        machines.map(\.machine).filter { $0.id != machine.id && $0.address != machine.address && !isOwn($0) }
     }
 
     private func isReady() -> Bool {

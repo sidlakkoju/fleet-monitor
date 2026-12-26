@@ -22,6 +22,12 @@ struct PairingLink: Equatable, Sendable {
         }
     }
 
+    init(name: String?, address: MachineAddress, code: String) {
+        self.name = name
+        self.address = address
+        self.code = code
+    }
+
     init(_ text: String) throws(Problem) {
         guard text.utf8.count <= MachineLink.maxLength,
               let parts = URLComponents(string: text),
@@ -57,6 +63,12 @@ struct PairingLink: Equatable, Sendable {
     }
 
     var displayName: String { name ?? address.host }
+
+    var text: String {
+        let plain = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
+        let link = "fleety://pair?host=\(address.host)&port=\(address.port)&code=\(code)"
+        return link + (name?.addingPercentEncoding(withAllowedCharacters: plain).map { "&name=\($0)" } ?? "")
+    }
 
     static func isValidCode(_ code: String) -> Bool {
         (1...maxCodeLength).contains(code.utf8.count)

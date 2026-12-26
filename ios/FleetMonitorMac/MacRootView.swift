@@ -31,6 +31,8 @@ extension FleetModel {
 }
 
 struct MacRootView: View {
+    var inbox: ShareInbox?
+
     @Environment(FleetModel.self) private var model
     @Environment(\.openSettings) private var openSettings
 
@@ -59,6 +61,10 @@ struct MacRootView: View {
             switch sheet {
             case .settings(.add): MachineForm(machine: nil).dialog(height: 345)
             case .settings(.edit(let id)): MachineForm(machine: model.state(id)?.machine).dialog(height: 395)
+            case .settings(.share(let id)):
+                if let machine = model.state(id)?.machine {
+                    ShareView(machine: machine).dialog(height: model.shareTargets(for: machine).isEmpty ? 240 : 380)
+                }
             case .settings: MacPasteView()
             case .link(let link): LinkConfirmView(link: link)
             case .pair(let pairing): PairConfirmView(pairing: pairing)
@@ -67,6 +73,9 @@ struct MacRootView: View {
             }
         }
         .onOpenURL { model.open($0) }
+        .task(id: model.sceneIsActive) {
+            if model.sceneIsActive, let inbox { await model.watch(inbox) }
+        }
         #if DEBUG
         .task {
             guard DebugLaunch.current.route == "settings" else { return }
@@ -106,6 +115,7 @@ private struct Sidebar: View {
                         SidebarRow(state: state)
                             .tag(Place.machine(state.id))
                             .contextMenu {
+                                Button("Share…") { model.sheet = .settings(.share(state.id)) }
                                 Button("Edit…") { model.sheet = .settings(.edit(state.id)) }
                                 Button("Remove…", role: .destructive) { removing = state.machine }
                             }

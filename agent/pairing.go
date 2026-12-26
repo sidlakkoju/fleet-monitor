@@ -31,6 +31,7 @@ import (
 const (
 	codeLife       = 10 * time.Minute
 	maxFailedPairs = 5 // per failWindow, over all clients
+	maxSharedCodes = 16
 	failWindow     = time.Minute
 )
 
@@ -50,6 +51,9 @@ type pendingCode struct {
 type pairStore struct {
 	dir string
 	now func() time.Time
+
+	mu     sync.Mutex
+	shared []pendingCode
 }
 
 func newPairStore(tokenFile string) *pairStore {
@@ -65,11 +69,50 @@ func hashSecret(s string) string {
 	return hex.EncodeToString(h[:])
 }
 
-// create replaces any earlier code and returns the new secret.
-func (p *pairStore) create() (string, error) {
+func newSecret() string {
 	var b [10]byte // 80 bits, 16 characters
 	rand.Read(b[:])
-	secret := secretEncoding.EncodeToString(b[:])
+	return secretEncoding.EncodeToString(b[:])
+}
+
+func (p *pairStore) share() string {
+	secret := newSecret()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.shared) >= maxSharedCodes {
+		p.shared = p.shared[1:]
+	}
+	p.shared = append(p.shared, pendingCode{Hash: hashSecret(secret), Expires: p.now().Add(codeLife)})
+	return secret
+}
+
+func (p *pairStore) redeemShared(secret string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for i := range p.shared {
+		if err := p.shared[i].check(secret, p.now()); !errors.Is(err, errCodeWrong) {
+			p.shared[i].Used = p.shared[i].Used || err == nil
+			return err
+		}
+	}
+	return errCodeWrong
+}
+
+func (c pendingCode) check(secret string, now time.Time) error {
+	switch {
+	case subtle.ConstantTimeCompare([]byte(hashSecret(secret)), []byte(c.Hash)) != 1:
+		return errCodeWrong
+	case c.Used:
+		return errCodeUsed
+	case !now.Before(c.Expires):
+		return errCodeExpired
+	}
+	return nil
+}
+
+// create replaces any earlier code and returns the new secret.
+func (p *pairStore) create() (string, error) {
+	secret := newSecret()
 	return secret, p.locked(func() error {
 		return p.save(pendingCode{Hash: hashSecret(secret), Expires: p.now().Add(codeLife)})
 	})
@@ -78,6 +121,9 @@ func (p *pairStore) create() (string, error) {
 // redeem succeeds once per code. It says "expired" or "used" only to a client
 // that knows the secret; anyone else just hears "wrong".
 func (p *pairStore) redeem(secret string) error {
+	if err := p.redeemShared(secret); !errors.Is(err, errCodeWrong) {
+		return err
+	}
 	return p.locked(func() error {
 		var c pendingCode
 		b, err := os.ReadFile(p.path())
@@ -89,13 +135,8 @@ func (p *pairStore) redeem(secret string) error {
 		if err := json.Unmarshal(b, &c); err != nil {
 			return err
 		}
-		switch {
-		case subtle.ConstantTimeCompare([]byte(hashSecret(secret)), []byte(c.Hash)) != 1:
-			return errCodeWrong
-		case c.Used:
-			return errCodeUsed
-		case !p.now().Before(c.Expires):
-			return errCodeExpired
+		if err := c.check(secret, p.now()); err != nil {
+			return err
 		}
 		c.Used = true
 		return p.save(c) // on disk before the token leaves
@@ -155,15 +196,16 @@ func (l *failLimiter) try(now time.Time, f func() error) (wait time.Duration, er
 	return 0, err
 }
 
+func fail(w http.ResponseWriter, status int, reason string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"error": reason})
+}
+
 // pairHandler serves POST /v1/pair, the only route that works without the token.
 func pairHandler(store *pairStore, name, token string) http.HandlerFunc {
 	var limit failLimiter
-	fail := func(w http.ResponseWriter, status int, reason string) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(status)
-		json.NewEncoder(w).Encode(map[string]string{"error": reason})
-	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Browsers cannot send this type across sites without a preflight, so a
 		// web page cannot use up the failed tries.

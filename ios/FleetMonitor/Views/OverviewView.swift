@@ -38,6 +38,9 @@ struct OverviewView: View {
                 ForEach(model.machines) { state in
                     NavigationLink(value: Route.detail(state.id)) { MachineCard(state: state) }
                         .buttonStyle(CardButtonStyle())
+                        .contextMenu {
+                            Button("Share…", systemImage: "square.and.arrow.up") { model.sheet = .settings(.share(state.id)) }
+                        }
                 }
             }
             .padding(.horizontal, 16)

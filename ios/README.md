@@ -64,6 +64,10 @@ Agents speak plain HTTP inside the tailnet, where WireGuard encrypts it. App Tra
 
 Links of the form `fleetmonitor://add?name=..&host=..&port=..&token=..` still work.
 
+## Sharing
+
+`Views/ShareView.swift` passes a saved machine on to another one, or makes a link. `Net/ShareClient.swift` makes the two requests, described in [PROTOCOL.md](../docs/PROTOCOL.md#sharing). `FleetMonitorMac/ShareInbox.swift` looks for offers every 2 seconds while the window can be seen, and opens the pairing sheet. Only the direct download can receive them, because the sandbox keeps the TestFlight version out of that folder.
+
 ## Trying it without an agent
 
 ```sh
@@ -77,7 +81,8 @@ Debug builds read these, as environment variables or launch arguments (`-NAME va
 | Name | Value |
 |---|---|
 | `FLEET_DEBUG_MACHINES` | JSON, `[{"name":"mac","host":"127.0.0.1","port":19978,"token":".."}]`. Held in memory; the Keychain is not touched. |
-| `FLEET_DEBUG_ROUTE` | `overview`, `detail:<name>`, `energy`, `energy:<name>`, `ai`, `settings`, `add`, `paste`, `scan`, `edit:<name>` or `link:<url>` |
+| `FLEET_DEBUG_ROUTE` | `overview`, `detail:<name>`, `energy`, `energy:<name>`, `ai`, `settings`, `add`, `paste`, `scan`, `edit:<name>`, `share:<name>` or `link:<url>` |
+| `FLEET_DEBUG_INBOX` | Mac only: the folder to look for shared machines in |
 | `FLEET_DEBUG_SETUP` | Mac only: a made-up state for the setup dialog, in which nothing is started. `fresh`, or a list such as `on`, `on,missing`, `on,disconnected`, `approval`, `fresh,elsewhere`, `fresh,notools`. Add `-showsSetup YES` to open the dialog when it would not open by itself. |
 | `FLEET_DEBUG_SECTION` | On a machine's screen, scroll to `CPU`, `GPU`, `Memory`, `Disk`, `Network`, `Sensors`, `Battery` or `Processes`. Under Energy, `Summary`, `Energy`, `Power` or `Sources`. Under AI usage, `Tokens`, `claude`, `codex` or `grok` |
 
