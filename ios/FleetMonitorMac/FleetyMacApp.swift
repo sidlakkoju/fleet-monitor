@@ -3,14 +3,23 @@ import SwiftUI
 @main
 struct FleetyMacApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
-    @State private var model = FleetModel.atLaunch(showsSidebar: true, localSource: LocalMac())
+    @State private var model: FleetModel
+    @State private var setup: ComputerSetup?
     @AppStorage(MenuBar.key) private var showsMenuBarItem = true
+
+    init() {
+        let model = FleetModel.atLaunch(showsSidebar: true, localSource: LocalMac())
+        _model = State(initialValue: model)
+        _setup = State(initialValue: ComputerSetup.atLaunch(model: model))
+    }
 
     var body: some Scene {
         Window("Fleety", id: MainWindow.id) {
             MacRootView()
                 .environment(model)
+                .environment(setup)
                 .frame(minWidth: 660, minHeight: 420)
+                .task { await setup?.start() }
         }
         .defaultSize(width: 1120, height: 780)
         .commands { FleetCommands(model: model) }
@@ -18,6 +27,7 @@ struct FleetyMacApp: App {
         Settings {
             MacSettingsView()
                 .environment(model)
+                .environment(setup)
         }
 
         MenuBarExtra(isInserted: $showsMenuBarItem) {
@@ -27,6 +37,19 @@ struct FleetyMacApp: App {
             Image(systemName: "chart.bar.xaxis").accessibilityLabel("Fleety")
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+extension ComputerSetup {
+    static func atLaunch(model: FleetModel) -> ComputerSetup? {
+        #if DEBUG
+        if let scene = DebugLaunch.current.setup { return pretend(scene, model: model) }
+        #endif
+        #if DIRECT
+        return bundled(model: model)
+        #else
+        return nil
+        #endif
     }
 }
 

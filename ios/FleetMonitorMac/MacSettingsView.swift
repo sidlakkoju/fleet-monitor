@@ -35,6 +35,7 @@ private struct GeneralSettings: View {
 
 private struct DeviceSettings: View {
     @Environment(FleetModel.self) private var model
+    @Environment(ComputerSetup.self) private var setup: ComputerSetup?
     @Environment(\.openWindow) private var openWindow
     @State private var editing: Machine?
 
@@ -42,6 +43,19 @@ private struct DeviceSettings: View {
         Form {
             if let notice = model.vaultNotice {
                 Section { Label(notice, systemImage: "lock") }
+            }
+            if let setup {
+                Section("This computer") {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Background monitoring is \(setup.monitoringIsOn ? "on" : "off")")
+                            Text("AI usage is \(setup.aiIsOn ? "on" : "off")").font(.small).foregroundStyle(Theme.dim)
+                        }
+                        Spacer()
+                        Button("Set Up…") { show(.setup) }
+                    }
+                }
+                .task { await setup.refresh() }
             }
             Section {
                 ForEach(model.machines) { state in
@@ -59,14 +73,17 @@ private struct DeviceSettings: View {
                     Button("Add by Hand…") { add(.add) }
                 }
             } footer: {
-                Text("This Mac needs no setup. Addresses and tokens of other machines stay in its Keychain.")
+                Text(setup == nil ? "This Mac needs no setup. Addresses and tokens of other machines stay in its Keychain."
+                    : "Addresses and tokens of your machines stay in the Keychain of this Mac.")
             }
         }
         .sheet(item: $editing) { MachineForm(machine: $0).dialog(height: 395) }
     }
 
-    private func add(_ route: SettingsRoute) {
+    private func add(_ route: SettingsRoute) { show(.settings(route)) }
+
+    private func show(_ sheet: FleetSheet) {
         openWindow(id: MainWindow.id)
-        model.sheet = .settings(route)
+        model.sheet = sheet
     }
 }

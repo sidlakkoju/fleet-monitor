@@ -91,6 +91,9 @@ enum FleetSheet: Identifiable {
     case link(MachineLink)
     case pair(Pairing)
     case badLink(String)
+    #if os(macOS)
+    case setup
+    #endif
 
     var id: String {
         switch self {
@@ -98,6 +101,9 @@ enum FleetSheet: Identifiable {
         case .link(let link): "link \(link.address.fullText) \(link.name)"
         case .pair(let pairing): "pair \(pairing.id)"
         case .badLink: "bad link"
+        #if os(macOS)
+        case .setup: "setup"
+        #endif
         }
     }
 }
@@ -109,6 +115,7 @@ final class FleetModel: ActivityDriver {
     private(set) var local: MachineState?
     private(set) var showsLocal = false
     private(set) var vaultNotice: String?
+    private(set) var reloads = 0
     let ai = AIUsageStore()
 
     var path: [Route] = [] {
@@ -173,6 +180,18 @@ final class FleetModel: ActivityDriver {
 
     func state(_ id: Machine.ID) -> MachineState? {
         id == Machine.localID ? local : machines.first { $0.id == id }
+    }
+
+    func reload() { reloads += 1 }
+
+    var hasOwnMachine: Bool {
+        updateLocal()
+        return !showsLocal
+    }
+
+    func addOwnMachine(_ text: String) async -> Bool {
+        guard let link = try? PairingLink(text), isReady(), let reply = try? await exchange(link) else { return false }
+        return store(link, with: reply)
     }
 
     private func updateLocal() {
@@ -291,14 +310,18 @@ final class FleetModel: ActivityDriver {
         return isLoaded
     }
 
-    private func finish(_ link: PairingLink, with reply: PairingReply) -> Bool {
+    private func store(_ link: PairingLink, with reply: PairingReply) -> Bool {
         let saved = existing(at: link.address)
         var machine = saved ?? Machine(name: link.displayName, address: link.address, token: reply.token)
         machine.token = reply.token
         if saved == nil, reply.name.hasPrefix(link.name ?? ""), !reply.name.isEmpty {
             machine.name = String(reply.name.prefix(Machine.maxNameLength))
         }
-        guard put(machine) else { return false }
+        return put(machine)
+    }
+
+    private func finish(_ link: PairingLink, with reply: PairingReply) -> Bool {
+        guard store(link, with: reply) else { return false }
         path = []
         sheet = nil
         return true

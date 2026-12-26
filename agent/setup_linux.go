@@ -75,6 +75,7 @@ func (s *setup) install() error {
 		}
 	}
 	s.run("loginctl", "--no-ask-password", "enable-linger")
+	s.waitForAnswer()
 	return nil
 }
 
