@@ -84,6 +84,7 @@ private struct MenuRow: View {
                 Group {
                     MeterRow(label: "cpu", percent: sample.cpu.total, detail: "", spoken: "CPU")
                     MeterRow(label: "mem", percent: sample.mem.usedPercent, detail: "", spoken: "Memory")
+                    if let energy = sample.energy { EnergyRow(energy: energy) }
                 }
                 .opacity(state.isStale ? 0.5 : 1)
             }

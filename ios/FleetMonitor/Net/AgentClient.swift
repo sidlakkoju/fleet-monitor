@@ -49,6 +49,18 @@ final class AgentClient: Sendable {
         }
     }
 
+    func tokens(of machine: Machine, range: HistoryRange) async throws(AgentProblem) -> TokenUsage {
+        do {
+            let data = try await get("/v1/tokens", from: machine, query: [
+                URLQueryItem(name: "range", value: range.rawValue), URLQueryItem(name: "tz", value: TimeZone.current.identifier),
+            ])
+            try Self.checkVersion(data)
+            return try TokenUsage.decode(data)
+        } catch {
+            throw AgentProblem(error)
+        }
+    }
+
     private func get(_ path: String, from machine: Machine, query: [URLQueryItem] = []) async throws -> Data {
         let (data, response) = try await session.data(for: Self.request(machine, scheme: "http", path: path, query: query))
         if let http = response as? HTTPURLResponse {

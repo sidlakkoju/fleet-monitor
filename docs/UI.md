@@ -42,7 +42,7 @@ The page has a Day, Week, Month switch, and then from the top:
 1. **tokens used** for all providers together. On the left the total in large type, `last 7 days`, and a row for each provider with its colour, name, tokens and share. On the right stacked bars per hour or day, in the provider's colour. Below, the four kinds: `cached input`, `new input`, `cache writes`, `output`.
 2. One panel for each provider, titled with its name and plan, bordered in its colour. Everything about a provider is inside its panel:
    - **Limits left**: a row and bar for each limit, with when it resets.
-   - **Limit left over time**: a line for each limit, 0 to 100%. A reset jumps back up. The time axis starts where the log starts if that is later than the range.
+   - **Limit left over time**: a line for each limit, 0 to 100%. A reset jumps back up. The time axis starts where the log starts if that is later than the range. The values below it are the current ones until a time is picked.
    - **Tokens per hour / per day**: bars in the provider's colour, with the total and the three models that used most.
 
 A heading above every chart says what it shows. Pointing at a chart, or dragging on the iPhone, shows the values at that time.

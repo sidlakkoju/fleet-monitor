@@ -10,6 +10,7 @@ final class MachineState: Identifiable {
     private(set) var receivedAt: Date?
     private(set) var problem: AgentProblem?
     private(set) var isStale = false
+    private(set) var isReadDirectly = false
     private(set) var history = History()
     private(set) var processes = ProcessOrder()
     var processKey = ProcessOrder.Key.cpu {
@@ -25,8 +26,9 @@ final class MachineState: Identifiable {
         id = machine.id
     }
 
-    func receive(_ new: Sample) {
+    func receive(_ new: Sample, directly: Bool = false) {
         sample = new
+        isReadDirectly = directly
         if new.detail {
             live = new
             sortProcesses()
@@ -52,6 +54,7 @@ final class MachineState: Identifiable {
         receivedAt = nil
         problem = nil
         isStale = false
+        isReadDirectly = false
         history = History()
         processes = ProcessOrder()
     }
@@ -130,6 +133,7 @@ final class FleetModel: ActivityDriver {
     @ObservationIgnored private let localSource: LocalSource?
     @ObservationIgnored private var localStream: SnapshotPoller?
     @ObservationIgnored private lazy var activity = Activity(driver: self)
+    @ObservationIgnored private var ownHosts: Set<String> = []
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var client: AgentClient?
     @ObservationIgnored private var pollers: [SnapshotPoller] = []
@@ -173,9 +177,16 @@ final class FleetModel: ActivityDriver {
 
     private func updateLocal() {
         guard let localSource, local != nil else { return }
-        let hosts = localSource.hosts()
-        let shows = !machines.contains { $0.machine.address.isOne(of: hosts) }
+        ownHosts = localSource.hosts()
+        let shows = !machines.contains { isOwn($0.machine) }
         if shows != showsLocal { showsLocal = shows }
+    }
+
+    private func isOwn(_ machine: Machine) -> Bool { machine.address.isOne(of: ownHosts) }
+
+    private func ownSample(_ state: MachineState, after problem: AgentProblem, detail: Bool) async -> Sample? {
+        guard problem != .badToken, let localSource, isOwn(state.machine) else { return nil }
+        return try? await localSource.sample(detail: detail)
     }
 
     /// The history loads while its screen can be seen. A sheet covers it on the iPhone, not on the Mac.
@@ -330,7 +341,12 @@ final class FleetModel: ActivityDriver {
                     state.receive(sample)
                     return true
                 } catch {
+                    let own = await self?.ownSample(state, after: error, detail: false)
                     guard !Task.isCancelled else { return true }
+                    if let own {
+                        state.receive(own, directly: true)
+                        return true
+                    }
                     state.fail(error)
                     return false
                 }
@@ -347,13 +363,14 @@ final class FleetModel: ActivityDriver {
     }
 
     private func openLocalStream(_ state: MachineState, interval: Int) {
-        guard let localSource else { return }
+        guard let localSource, localStream == nil else { return }
+        let directly = !state.machine.isLocal
         let stream = SnapshotPoller(interval: .milliseconds(interval)) { [weak state] in
             guard let state else { return true }
             do throws(AgentProblem) {
                 let sample = try await localSource.sample(detail: true)
                 guard !Task.isCancelled else { return true }
-                state.receive(sample)
+                state.receive(sample, directly: directly)
                 return true
             } catch {
                 guard !Task.isCancelled else { return true }
@@ -374,10 +391,19 @@ final class FleetModel: ActivityDriver {
             openLocalStream(state, interval: interval)
             return
         }
-        let stream = LiveStream(machine: state.machine, interval: interval) { [weak state] event in
+        let stream = LiveStream(machine: state.machine, interval: interval) { [weak self, weak state] event in
+            guard let self, let state else { return }
             switch event {
-            case .sample(let sample): state?.receive(sample)
-            case .dropped(let problem): state?.fail(problem)
+            case .sample(let sample):
+                localStream?.stop()
+                localStream = nil
+                state.receive(sample)
+            case .dropped(let problem):
+                if problem != .badToken, localSource != nil, isOwn(state.machine) {
+                    openLocalStream(state, interval: interval)
+                } else {
+                    state.fail(problem)
+                }
             }
         }
         self.stream = stream

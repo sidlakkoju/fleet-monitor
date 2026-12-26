@@ -4,15 +4,15 @@ struct DetailView: View {
     var state: MachineState
 
     enum Section: String, CaseIterable, Identifiable {
-        case cpu = "CPU", gpu = "GPU", memory = "Memory", disk = "Disk", network = "Network"
-        case sensors = "Sensors", battery = "Battery", processes = "Processes"
+        case cpu = "CPU", gpu = "GPU", energy = "Energy", memory = "Memory", disk = "Disk", network = "Network"
+        case sensors = "Sensors", battery = "Battery", load = "Load over time", processes = "Processes"
         var id: String { rawValue }
 
         /// Where the Mac puts it when there is room for two columns.
         var column: Int {
             switch self {
-            case .cpu, .memory, .processes: 0
-            case .gpu, .disk, .network, .sensors, .battery: 1
+            case .cpu, .memory, .load, .processes: 0
+            case .gpu, .energy, .disk, .network, .sensors, .battery: 1
             }
         }
     }
@@ -31,7 +31,7 @@ struct DetailView: View {
                         Group {
                             HostSummary(host: sample.host)
                             #if os(iOS) // the Mac has a switch in the toolbar
-                            HistoryLink(route: .history(state.id), title: "history", detail: "energy and usage")
+                            if sample.energy == nil { HistoryLink(route: .history(state.id), title: "energy", detail: "") }
                             #endif
                             if !sample.warnings.isEmpty { WarningList(warnings: sample.warnings) }
                             #if os(macOS)
@@ -50,7 +50,13 @@ struct DetailView: View {
                         .opacity(state.isStale ? 0.5 : 1)
                         .saturation(state.isStale ? 0.3 : 1)
                         if state.machine.isLocal {
-                            Text("macOS does not let apps like Fleety read processes, fans or power. To see those and the history, install fleet-agent on this Mac and pair it.")
+                            Text("macOS does not let apps like Fleety read processes, fans or power. To see those and energy, install fleet-agent on this Mac and pair it.")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.dim)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if state.isReadDirectly {
+                            Text("fleet-agent on this Mac does not answer, so Fleety reads the Mac itself. Processes, fans and power are missing until it is back.")
                                 .font(.footnote)
                                 .foregroundStyle(Theme.dim)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -98,6 +104,8 @@ struct DetailView: View {
         return Section.allCases.filter { section in
             switch section {
             case .cpu, .memory: true
+            case .energy: sample.energy != nil
+            case .load: !state.machine.isLocal
             case .gpu: state.live?.gpus.isEmpty == false
             case .disk: !sample.disks.isEmpty || !sample.diskIO.isEmpty
             case .network: !sample.net.isEmpty
@@ -118,6 +126,8 @@ struct DetailView: View {
                     GPUPanel(gpu: gpu, series: state.history[.gpu(index)])
                 }
             }
+        case .energy: if let energy = sample.energy { LiveEnergyPanel(id: state.id, energy: energy, series: state.history[.power]) }
+        case .load: LoadHistoryPanel(machine: state.machine)
         case .memory: MemoryPanel(mem: sample.mem, series: state.history[.memory])
         case .disk: DiskPanel(sample: sample, history: state.history)
         case .network: NetworkPanel(sample: sample, history: state.history)
@@ -152,10 +162,11 @@ struct Fact: Identifiable {
 
 struct FactGrid: View {
     var facts: [Fact]
-    @ScaledMetric(relativeTo: .footnote) private var width = 72.0
+    var minimum = 72.0
+    @ScaledMetric(relativeTo: .footnote) private var scale = 1.0
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum * scale), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) {
             ForEach(facts) { fact in
                 VStack(alignment: .leading, spacing: 1) {
                     Text(fact.name).font(.small).foregroundStyle(Theme.dim)

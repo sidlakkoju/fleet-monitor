@@ -6,7 +6,8 @@ import Testing
 struct LocalTests {
     private struct Fake: LocalSource {
         var name = "my-mac"
-        func hosts() -> Set<String> { ["my-mac", "100.64.0.7"] }
+        var own: Set<String> = ["my-mac", "100.64.0.7"]
+        func hosts() -> Set<String> { own }
         func sample(detail: Bool) async throws(AgentProblem) -> Sample {
             Sample(version: 1, time: .now, detail: detail, host: .init(name: name, os: "darwin", osName: "macOS", kernel: "", cpuModel: "", uptime: 1, agent: ""),
                    cpu: .init(total: 12, cores: [12], load: []),
@@ -47,19 +48,33 @@ struct LocalTests {
         #expect(model.devices.map(\.machine.name) == ["my-mac"])
     }
 
+    @Test func aSilentAgentHereIsNotOffline() async throws {
+        let here = Machine(name: "agent", address: try MachineAddress(host: "127.0.0.1", port: 9), token: "t")
+        let there = Machine(name: "box", address: try MachineAddress(host: "100.64.0.9", port: 9), token: "t")
+        let model = FleetModel(vault: MemoryVault([here, there]), showsSidebar: true, localSource: Fake(own: ["127.0.0.1"]))
+        model.sceneIsActive = true
+        await wait { model.machines[0].isOnline }
+        #expect(model.machines[0].isOnline && model.machines[0].isReadDirectly)
+        model.path = [.detail(here.id)]
+        await wait { model.machines[0].live != nil }
+        #expect(model.machines[0].live?.detail == true && model.machines[0].problem == nil)
+        #expect(!model.machines[1].isOnline)
+        model.sceneIsActive = false
+    }
+
     @Test func otherMachinesDoNotHideIt() throws {
         let model = model(MemoryVault([Machine(name: "other", address: try MachineAddress(host: "my-mac-2.tail1234.ts.net"), token: "t")]))
         #expect(model.devices.count == 2)
     }
 
     #if os(macOS)
-    @Test func hasNoHistory() throws {
+    @Test func hasNoEnergyPage() throws {
         let model = model(MemoryVault([Machine(name: "box", address: try MachineAddress(host: "box"), token: "t")]))
-        model.showsHistory = true
+        model.showsEnergy = true
         #expect(model.path == [.history(nil)])
         model.place = .machine(Machine.localID)
         #expect(model.path == [.detail(Machine.localID)])
-        model.showsHistory = true
+        model.showsEnergy = true
         #expect(model.path == [.detail(Machine.localID)])
     }
 

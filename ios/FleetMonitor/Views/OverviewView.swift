@@ -16,6 +16,12 @@ struct OverviewView: View {
         }
     }
 
+    private var energyText: String {
+        let energies = model.machines.filter(\.isOnline).compactMap { $0.sample?.energy }
+        guard !energies.isEmpty else { return "" }
+        return "\(Units.watts(energies.reduce(0) { $0 + $1.watts }).trimmed) · today \(Units.energy(energies.reduce(0) { $0 + $1.todayWh }))"
+    }
+
     private var cards: some View {
         ScrollView {
             VStack(spacing: 16) {
@@ -26,7 +32,7 @@ struct OverviewView: View {
                     Banner(icon: "network.slash", text: "No machine answers. Check that Tailscale is connected on this \(Device.name).")
                 }
                 if !model.machines.isEmpty {
-                    HistoryLink(route: .history(nil), title: "history", detail: "energy and usage")
+                    HistoryLink(route: .history(nil), title: "energy", detail: energyText)
                 }
                 AIUsageCard()
                 ForEach(model.machines) { state in
