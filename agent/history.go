@@ -176,6 +176,8 @@ type Recorder struct {
 	pending []bucket // complete minutes not on disk yet
 	hour    int64    // the hour up to which the hours file is complete
 	day     int64    // the day the files were last pruned
+	today   int64
+	todayJ  float64
 }
 
 func NewRecorder(m Meter, dir string) (*Recorder, error) {
@@ -270,6 +272,11 @@ func (r *Recorder) flush() {
 		// Keep them for the next try, but not without end.
 		r.pending = r.pending[max(0, len(r.pending)-24*60):]
 		return
+	}
+	for i := range r.pending {
+		if r.today > 0 && r.pending[i].Start >= r.today {
+			r.todayJ += r.pending[i].joules()
+		}
 	}
 	r.pending = r.pending[:0]
 }
