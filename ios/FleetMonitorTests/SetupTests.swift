@@ -60,6 +60,7 @@ private actor FakeComputer: SetupAgent, SetupService {
 private struct FakeHelper: SetupHelper {
     var isInstalled = true
     func moveToApplications() async throws { throw SetupProblem(text: "Another Fleety is open.") }
+    func quit() async { Issue.record("quit after a failed move") }
     func openLoginItems() {}
     func getTailscale() {}
     func openTailscale() {}
@@ -139,7 +140,7 @@ struct SetupStateTests {
         ], format: .xml, options: 0)
         let agent = try #require(BundledAgent(plist: plist, named: "x.agent.plist", in: URL(filePath: "/A.app")))
         #expect(agent.program.path == "/A.app/Contents/MacOS/fleet-agent")
-        #expect(agent.arguments(for: .monitoringOn) == ["-port", "9", "-setup", "monitoring-on"])
+        #expect(agent.arguments(for: .monitoringOn) == ["-setup", "monitoring-on", "-port", "9"])
         #expect(BundledAgent(plist: Data(), named: "x", in: URL(filePath: "/A.app")) == nil)
     }
 }

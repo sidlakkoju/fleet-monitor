@@ -22,11 +22,15 @@ The data in these screenshots is made up.
 
 ### Mac app
 
-There is also a native Mac app, for macOS 15 or later: the same live view and energy, with your machines in a sidebar and their CPU and memory in the menu bar. The Mac it runs on shows up by itself, with no agent and no setup code. Install the agent there too if you want its processes, fans and power. To add other machines: it has no camera scanning, so copy the `fleety://` link from step 2 below and choose File > Paste Setup Code, or just open the link.
+There is also a native Mac app, for macOS 15 or later: the same live view and energy, with your machines in a sidebar and their CPU and memory in the menu bar. The Mac it runs on shows up by itself.
+
+Download `Fleety-macOS.dmg` from the [latest release](https://github.com/sidlakkoju/fleet-monitor/releases/latest), open it and drag Fleety to Applications. The agent is inside the app, so there is nothing else to install. A dialog offers **Background monitoring**, which records the energy history and lets your iPhone see this Mac, and **AI usage**. It leads you through anything macOS or Tailscale needs, and shows a code to scan with the iPhone. You find it again in the settings, under Devices. The link starts working with the first release.
+
+To add other machines: the Mac app has no camera scanning, so copy the `fleety://` link from step 2 below and choose File > Paste Setup Code, or just open the link.
 
 <img src="docs/screenshots/mac.png" width="92%" alt="The Mac app with two machines in the sidebar and the live view of one">
 
-It comes through the same TestFlight link, once Apple has approved the Mac beta as well. To build it yourself, choose the FleetMonitorMac scheme [in Xcode](#build-the-app) and pick your team, which the Keychain needs.
+The Mac app also comes through the TestFlight link above, once Apple has approved the Mac beta. That version may not start an agent itself, so [install it](#set-up-a-machine) if you want the processes, fans, power and history of that Mac. To build it yourself, choose the FleetMonitorMac scheme [in Xcode](#build-the-app) and pick your team, which the Keychain needs.
 
 ### Linux app
 
@@ -43,6 +47,8 @@ deploy/install-linux-app.sh
 [linux/README.md](linux/README.md) lists the packages it needs. To add another machine, get its `fleety://` link as in step 2 below, then open the link, choose Add device > Paste Setup Code, or run `fleety 'fleety://pair?…'`. The app asks before it adds anything. Energy history and AI plan limits are recorded by the agent, so install that on the computer as well.
 
 ## Set up a machine
+
+This is for Linux servers, and for Macs without the downloaded app.
 
 You need Tailscale on the machine and on your phone, signed in to the same tailnet, and [Go](https://go.dev/dl/) 1.21 or later and Git on the machine. A Mac also needs the Command Line Tools (`xcode-select --install`).
 
@@ -79,7 +85,7 @@ Fleety can show the limits of your Claude, Codex and Grok Build plans: how much 
 
 <img src="docs/screenshots/ai-usage.png" width="30%" alt="What is left of a Claude and a Codex plan">
 
-It is off at first. Turn it on for a machine where you use these tools:
+It is off at first. In the downloaded Mac app, turn it on in the settings under Devices, This computer. On other machines where you use these tools:
 
 ```bash
 ~/.local/bin/fleet-agent -ai-usage on
@@ -133,6 +139,8 @@ To replace a machine's token, delete `~/.config/fleet-monitor/token`, run `./ins
 | Logs | `journalctl --user -u fleet-agent` | `~/Library/Logs/fleet-agent.log` |
 | Restart | `systemctl --user restart fleet-agent` | `launchctl kickstart -k gui/$UID/com.sidlakkoju.fleet-agent` |
 | Uninstall | `deploy/uninstall-linux.sh` | `deploy/uninstall-macos.sh` |
+
+If the Mac app brought the agent, the log is in the same place. Switch background monitoring off and on in Fleety to restart it. To uninstall, switch it off, then move Fleety to the Trash.
 
 Restart the agent if the machine's Tailscale address changes. Uninstalling keeps the token and history unless you add `--purge`.
 

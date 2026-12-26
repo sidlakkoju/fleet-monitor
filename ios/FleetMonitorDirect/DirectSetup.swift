@@ -101,6 +101,10 @@ struct DirectHelper: SetupHelper {
         options.createsNewApplicationInstance = true
         options.arguments = ["-" + ComputerSetup.Key.shows, "YES"]
         _ = try await NSWorkspace.shared.openApplication(at: app, configuration: options)
+    }
+
+    func quit() async {
+        for _ in 0..<40 where NSApp.windows.contains(where: { $0.attachedSheet != nil }) { try? await Task.sleep(for: .milliseconds(50)) }
         NSApp.terminate(nil)
     }
 }

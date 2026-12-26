@@ -20,6 +20,7 @@ protocol SetupService: Sendable {
 protocol SetupHelper {
     var isInstalled: Bool { get }
     func moveToApplications() async throws
+    func quit() async
     func openLoginItems()
     func getTailscale()
     func openTailscale()
@@ -136,6 +137,9 @@ final class ComputerSetup {
         switch step {
         case .move:
             await change(.step(step)) { [self] in try await helper.moveToApplications() }
+            guard problem == nil else { return }
+            close()
+            await helper.quit()
         case .showCode:
             await change(.step(step)) { [self] in
                 pairing = nil

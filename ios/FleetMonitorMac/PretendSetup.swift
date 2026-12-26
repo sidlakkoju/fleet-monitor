@@ -63,6 +63,7 @@ actor PretendComputer: SetupAgent, SetupService {
 struct PretendHelper: SetupHelper {
     var isInstalled: Bool
     func moveToApplications() async throws {}
+    func quit() async {}
     func openLoginItems() {}
     func getTailscale() {}
     func openTailscale() {}

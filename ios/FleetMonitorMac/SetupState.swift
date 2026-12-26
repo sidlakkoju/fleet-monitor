@@ -119,5 +119,5 @@ struct BundledAgent: Equatable, Sendable {
         arguments = Array(values.ProgramArguments.dropFirst())
     }
 
-    func arguments(for action: SetupAction) -> [String] { arguments + ["-setup", action.rawValue] }
+    func arguments(for action: SetupAction) -> [String] { ["-setup", action.rawValue] + arguments }
 }

@@ -27,6 +27,26 @@ open FleetMonitor.xcodeproj
 - The Mac it runs on needs no agent and no pairing. `LocalMac.swift` and `LocalReadings.c` read it inside the app, with the same calls as the agent, and it is never saved. The sandbox blocks processes, fans, power and most temperatures, so those and Energy still need the agent. If the agent on the same Mac is paired, its entry takes the place of the built-in one, and the app reads the Mac itself while that agent does not answer.
 - There is no camera scanning. Paste the setup code, or open its link.
 
+## The Mac app for direct download
+
+`FleetMonitorDirect` is the same Mac app with the agent inside, for the DMG. It is not sandboxed, because a sandboxed app may not start an agent that reads the whole Mac. The TestFlight target `FleetMonitorMac` has no agent and does not offer the setup dialog.
+
+- `FleetMonitorDirect/build-agent.sh` runs in the build and puts a universal `fleet-agent` in `Contents/MacOS`. It needs Go. The launch agent's plist is in `Contents/Library/LaunchAgents`, and `SMAppService` registers it as `com.sidlakkoju.fleetmonitor.agent`. The install script's agent is `com.sidlakkoju.fleet-agent`. The log of both is `~/Library/Logs/fleet-agent.log`.
+- `ComputerSetup` holds the state of the setup dialog, `SetupState` decides which rows show, and `SetupView` draws it. They are compiled into both Mac targets so that the same tests cover them. `FleetMonitorDirect/DirectSetup.swift` runs the bundled agent with `-setup`, off the main thread, and talks to `SMAppService`. The agent gets the arguments from the launch agent's plist, so both always use the same port and files.
+- Once its agent answers, the app pairs with it by itself. This Mac then has history and AI usage like any other machine.
+- At launch the app compares a hash of the bundled agent and its plist with the one it registered last. If they differ, it registers the new one, which restarts it. It never does that to an agent from the install script.
+- macOS remembers an ad-hoc signed agent by its exact hash. After a rebuild without a certificate, launchd refuses the new one with `OS_REASON_CODESIGNING`. Builds signed with a team do not have this problem.
+- Without a provisioning profile there is no data protection keychain, so this version keeps the machines in the login keychain. It does not see the machines saved by the TestFlight version.
+- Nothing can be switched on until the app is in an Applications folder. `AppMover` moves it there and opens it again.
+
+`deploy/release-mac.sh <commit>` builds, signs, notarizes and staples `build/Fleety-macOS.dmg`. It needs a Developer ID Application certificate and, once, credentials for Apple's notary service:
+
+```sh
+xcrun notarytool store-credentials fleety-notary --apple-id <Apple ID> --team-id <team ID>
+```
+
+It asks for an [app-specific password](https://support.apple.com/102654). `--skip-notarize` makes a DMG for a test on the same Mac.
+
 ## Plain HTTP
 
 Agents speak plain HTTP inside the tailnet, where WireGuard encrypts it. App Transport Security stays on, with two exceptions in `project.yml`: `100.64.0.0/10` and `ts.net` with its subdomains. Address ranges work there from iOS 17. Single-label MagicDNS names and loopback need no exception. `TransportSecurityTests` checks that these are allowed and that other addresses are blocked. The app also refuses to save an address outside this set, and never follows redirects, so a token goes only to the machine it belongs to.
@@ -58,6 +78,7 @@ Debug builds read these, as environment variables or launch arguments (`-NAME va
 |---|---|
 | `FLEET_DEBUG_MACHINES` | JSON, `[{"name":"mac","host":"127.0.0.1","port":19978,"token":".."}]`. Held in memory; the Keychain is not touched. |
 | `FLEET_DEBUG_ROUTE` | `overview`, `detail:<name>`, `energy`, `energy:<name>`, `ai`, `settings`, `add`, `paste`, `scan`, `edit:<name>` or `link:<url>` |
+| `FLEET_DEBUG_SETUP` | Mac only: a made-up state for the setup dialog, in which nothing is started. `fresh`, or a list such as `on`, `on,missing`, `on,disconnected`, `approval`, `fresh,elsewhere`, `fresh,notools`. Add `-showsSetup YES` to open the dialog when it would not open by itself. |
 | `FLEET_DEBUG_SECTION` | On a machine's screen, scroll to `CPU`, `GPU`, `Memory`, `Disk`, `Network`, `Sensors`, `Battery` or `Processes`. Under Energy, `Summary`, `Energy`, `Power` or `Sources`. Under AI usage, `Tokens`, `claude`, `codex` or `grok` |
 
 `-historyRange day`, `week`, `month` or `year` picks the range of Energy in any build, `-loadRange` and `-aiUsageRange` those of the other charts. The mock agent's numbers are made up.
