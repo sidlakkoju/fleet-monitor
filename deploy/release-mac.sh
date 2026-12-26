@@ -11,7 +11,7 @@
 #   NOTARY_PROFILE    notarytool keychain profile (default: fleety-notary)
 set -euo pipefail
 umask 022
-usage() { echo "usage: $0 <commit> <version, such as 0.2.1> [--skip-notarize]" >&2; exit 2 }
+usage() { echo "usage: ${ZSH_ARGZERO:t} <commit> <version, such as 0.2.1> [--skip-notarize]" >&2; exit 2 }
 [[ $# -ge 2 && $1 != -* && $2 =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || usage
 version=$2
 notarize=1
