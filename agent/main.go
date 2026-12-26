@@ -8,6 +8,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net"
@@ -34,6 +35,7 @@ func main() {
 	pairCode := flag.Bool("pair-code", false, "print a one-time setup code to paste into the app, valid for 10 minutes")
 	historyDir := flag.String("history-dir", filepath.Join(home, ".local/share/fleet-monitor"), "where the power and usage log is kept")
 	aiUsage := flag.String("ai-usage", "", "on or off: whether to read the limits of your AI plans, using the logins on this machine")
+	local := flag.Bool("local", false, "serve this machine's metrics to the desktop app over stdin and stdout, without a token or a port")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
@@ -41,6 +43,13 @@ func main() {
 	}
 	if *aiUsage != "" {
 		if err := setAIUsage(filepath.Dir(*tokenFile), *aiUsage); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
+	if *local {
+		if err := runLocal(home, *tokenFile, *historyDir, *port); err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -86,6 +95,23 @@ func main() {
 		MaxHeaderBytes:    8 << 10,
 	}
 	log.Fatal(srv.Serve(ln))
+}
+
+func runLocal(home, tokenFile, historyDir string, port int) error {
+	version = ""
+	log.SetOutput(io.Discard)
+	col, err := NewCollector()
+	if err != nil {
+		return err
+	}
+	agent := newInstalledAgent(tokenFile, func() (netip.AddrPort, error) {
+		ip, err := tailscaleIP()
+		return netip.AddrPortFrom(ip, uint16(port)), err
+	})
+	history := &Recorder{meter: NewMeter(), dir: historyDir}
+	hub := NewHub(&localEnergy{Collector: col, agent: agent, history: history})
+	tokens := localTokens(home, filepath.Dir(tokenFile), filepath.Join(home, ".local/share/fleety"))
+	return serveLocal(os.Stdin, os.Stdout, hub, localAPI(hub, agent, history, tokens))
 }
 
 func machineName() string {

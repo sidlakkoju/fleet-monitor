@@ -22,22 +22,8 @@ const (
 // Handler serves the read-only API. Every route needs the bearer token except
 // pair, which trades a one-time setup code for it.
 func Handler(h *Hub, token string, pair, history, ai, tokens http.Handler) http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /v1/snapshot", func(w http.ResponseWriter, r *http.Request) {
-		s, err := h.Snapshot()
-		if err != nil {
-			http.Error(w, "collect failed", http.StatusInternalServerError)
-			return
-		}
-		writeJSON(w, s)
-	})
-	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, h.Status())
-	})
+	mux := api(h, history, ai, tokens)
 	mux.HandleFunc("GET /v1/stream", h.stream)
-	mux.Handle("GET /v1/history", history)
-	mux.Handle("GET /v1/ai", ai)
-	mux.Handle("GET /v1/tokens", tokens)
 
 	want := sha256.Sum256([]byte("Bearer " + token))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -55,6 +41,32 @@ func Handler(h *Hub, token string, pair, history, ai, tokens http.Handler) http.
 	})
 }
 
+func api(h *Hub, history, ai, tokens http.Handler) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v1/snapshot", func(w http.ResponseWriter, r *http.Request) {
+		s, err := h.Snapshot()
+		if err != nil {
+			http.Error(w, "collect failed", http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, s)
+	})
+	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, h.Status())
+	})
+	mux.Handle("GET /v1/history", history)
+	mux.Handle("GET /v1/ai", ai)
+	mux.Handle("GET /v1/tokens", tokens)
+	return mux
+}
+
+func streamInterval(ms int) time.Duration {
+	if ms == 0 {
+		ms = 2000
+	}
+	return time.Duration(min(max(ms, 1000), 10000)) * time.Millisecond
+}
+
 func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
@@ -67,10 +79,7 @@ func (h *Hub) stream(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	detail := q.Get("detail") == "1"
 	ms, _ := strconv.Atoi(q.Get("interval"))
-	if ms == 0 {
-		ms = 2000
-	}
-	interval := time.Duration(min(max(ms, 1000), 10000)) * time.Millisecond
+	interval := streamInterval(ms)
 
 	if h.Status().Clients >= maxClients {
 		http.Error(w, "too many clients", http.StatusServiceUnavailable)

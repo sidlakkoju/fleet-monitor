@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Fleety
+GenericName=System Monitor
+Comment=See what your computers are doing
+Exec=fleety %u
+Icon=com.sidlakkoju.fleety
+Terminal=false
+Categories=Qt;KDE;System;Monitor;
+Keywords=cpu;gpu;memory;power;energy;tailscale;fleet;
+MimeType=x-scheme-handler/fleety;x-scheme-handler/fleetmonitor;
+StartupNotify=true
+StartupWMClass=com.sidlakkoju.fleety
+SingleMainWindow=true
