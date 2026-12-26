@@ -28,6 +28,20 @@ There is also a native Mac app, for macOS 15 or later: the same live view and en
 
 It comes through the same TestFlight link, once Apple has approved the Mac beta as well. To build it yourself, choose the FleetMonitorMac scheme [in Xcode](#build-the-app) and pick your team, which the Keychain needs.
 
+### Linux app
+
+There is a native Linux app too, made with Qt for KDE Plasma 6. It shows the same things as the Mac app, with a system tray icon in place of the menu bar item. The computer it runs on shows up by itself, with everything the agent can read, and needs no setup code.
+
+<img src="docs/screenshots/linux.png" width="92%" alt="The Linux app with two machines in the sidebar and the live view of one">
+
+Install it from a clone of this repository, without root:
+
+```bash
+deploy/install-linux-app.sh
+```
+
+[linux/README.md](linux/README.md) lists the packages it needs. To add another machine, get its `fleety://` link as in step 2 below, then open the link, choose Add device > Paste Setup Code, or run `fleety 'fleety://pair?…'`. The app asks before it adds anything. Energy history and AI plan limits are recorded by the agent, so install that on the computer as well.
+
 ## Set up a machine
 
 You need Tailscale on the machine and on your phone, signed in to the same tailnet, and [Go](https://go.dev/dl/) 1.21 or later and Git on the machine. A Mac also needs the Command Line Tools (`xcode-select --install`).
@@ -107,7 +121,7 @@ On a MacBook, we have not checked whether the sensor includes the power that cha
 - The agent listens only on the machine's Tailscale address, never on your local network or the internet. The connection is plain HTTP inside Tailscale's encryption.
 - It can only read. It reports the numbers you see in the app and the names of running processes. Nothing can be run or changed through it.
 - Your AI logins never leave the machine, except to the provider they belong to. The app gets only the numbers, the plan's name and a hash that tells accounts apart.
-- Every request needs a token that is unique to the machine. The app keeps it in the iPhone's Keychain.
+- Every request needs a token that is unique to the machine. The app keeps it in the iPhone's or Mac's Keychain, or in the Linux wallet.
 - The setup code is not the token. It works once and expires after 10 minutes.
 
 To replace a machine's token, delete `~/.config/fleet-monitor/token`, run `./install.sh` and pair again.
@@ -140,12 +154,13 @@ The simulator works right away. For your own iPhone, pick your team under Signin
 cd agent && go test ./...
 ```
 
-For the app, press Cmd-U in Xcode.
+For the iPhone and Mac apps, press Cmd-U in Xcode. For the Linux app, see [linux/README.md](linux/README.md#tests).
 
 ## Code
 
 - [`agent/`](agent): the agent
 - [`ios/`](ios): the app, with [notes on how it is built](ios/README.md)
+- [`linux/`](linux): the Linux app, with [notes on how it is built](linux/README.md)
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md): how the two talk
 - [`deploy/`](deploy): install, uninstall and TestFlight scripts
 

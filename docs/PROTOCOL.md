@@ -165,3 +165,21 @@ Counted from the logs that Claude Code, Codex and Grok Build keep on the machine
 - Leave interfaces with `virtual: true` (tunnels, bridges) out of machine totals. Their traffic is already counted on the physical interface.
 - `procs.top` is the union of the top 30 by CPU and the top 30 by memory, so the client can sort by either without asking again. `cpu` is percent of one core and can exceed 100.
 - Unknown fields must be ignored. Arrays may be empty but are never null for `cores`, `disks`, `diskIO` and `net`.
+
+## Local mode
+
+`fleet-agent -local` serves the machine it runs on to the desktop app that started it, over stdin and stdout. It opens no port and needs no token, and it ends when stdin closes. The Linux app uses its own copy of the agent this way.
+
+Each line is one JSON object. The app sends a path and picks the id; answers carry the same id and may come in any order.
+
+```jsonc
+{"id": 1, "path": "/v1/snapshot"}
+{"id": 1, "status": 200, "body": {"v": 1}}                // body is absent unless status is 200
+
+{"id": 2, "path": "/v1/stream?detail=1&interval=1000"}    // one answer per sample, until
+{"id": 2, "cancel": true}
+```
+
+- Snapshots and streams are read by the process itself.
+- `/v1/history`, `/v1/ai`, `/v1/tokens` and the sample's `energy` come from the agent installed on the same machine, if it answers on the machine's own Tailscale address. It never writes to that agent's files.
+- Without that agent, the history is read from its log on disk, `energy` from the power sensors and that log, and tokens are counted into `~/.local/share/fleety`. AI limits are then missing.
