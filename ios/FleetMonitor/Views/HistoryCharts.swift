@@ -8,6 +8,7 @@ struct EnergyPanel: View {
     var span: ClosedRange<Date>
     var price: Double
 
+    @AppStorage("energyShowsShares") private var showsShares = false
     @State private var selected: Date?
     @ScaledMetric(relativeTo: .footnote) private var height = 170.0
 
@@ -37,12 +38,9 @@ struct EnergyPanel: View {
             .historyAxes(span)
             .dateSelection($selected)
             .frame(height: height)
-            VStack(spacing: 6) {
-                ForEach(tracks) { track in
-                    let wh = selected != nil && picked != nil ? track.point(at: picked!.middle)?.value ?? 0 : track.sum
-                    KeyRow(color: color(track.id), name: track.name, isEstimate: track.isEstimate,
-                           value: "\(Units.energy(wh)) · \(Units.money(wh / 1000 * price))")
-                }
+            let amounts = tracks.map { track in picked.map { track.point(at: $0.middle)?.value ?? 0 } ?? track.sum }
+            KeyRows(tracks: tracks, amounts: amounts, color: color, showsShares: $showsShares) {
+                "\(Units.energy($0)) · \(Units.money($0 / 1000 * price))"
             }
         }
     }
@@ -60,12 +58,14 @@ struct LinePanel: View {
     var average: (String) -> Double?
     var format: (Double) -> String
 
+    @AppStorage("powerShowsShares") private var showsShares = false
     @State private var selected: Date?
 
     var body: some View {
         let picked = selected.flatMap { LineChart.pick(tracks, $0) }
         Panel(title: title, note: picked.map { range.label($0.start, fine: true) } ?? "average", accent: accent) {
-            LineChart(tracks: tracks, color: color, range: range, span: span, ceiling: ceiling, fills: fills, average: average, format: format, selected: $selected)
+            LineChart(tracks: tracks, color: color, range: range, span: span, ceiling: ceiling, fills: fills, average: average, format: format,
+                      showsShares: $showsShares, selected: $selected)
         }
     }
 }
@@ -81,6 +81,8 @@ struct LineChart: View {
     var average: (String) -> Double?
     var format: (Double) -> String
     var axis: ((Double) -> String)?
+    /// Given only where the tracks add up to a total.
+    var showsShares: Binding<Bool>?
     @Binding var selected: Date?
 
     @ScaledMetric(relativeTo: .footnote) private var height = 150.0
@@ -105,12 +107,8 @@ struct LineChart: View {
             .chartYScale(domain: 0...top)
             .dateSelection($selected)
             .frame(height: height)
-            VStack(spacing: 6) {
-                ForEach(tracks) { track in
-                    let value = picked.map { track.point(at: $0.middle)?.value } ?? average(track.id)
-                    KeyRow(color: color(track.id), name: track.name, isEstimate: false, isDashed: isDashed(track.id), value: value.map(format) ?? "–")
-                }
-            }
+            KeyRows(tracks: tracks, amounts: tracks.map { track in picked.map { track.point(at: $0.middle)?.value } ?? average(track.id) },
+                    color: color, isDashed: isDashed, showsShares: showsShares, format: format)
         }
     }
 
@@ -131,6 +129,39 @@ struct LineChart: View {
                     .foregroundStyle(color(track.id))
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: isDashed(track.id) ? .butt : .round, lineJoin: .round, dash: isDashed(track.id) ? [5, 4] : []))
                     .interpolationMethod(.monotone)
+            }
+        }
+    }
+}
+
+/// The values below a chart. A tap switches all of them between amounts and shares of their total.
+private struct KeyRows: View {
+    var tracks: [HistoryTrack]
+    var amounts: [Double?]
+    var color: (String) -> Color
+    var isDashed: (String) -> Bool = { _ in false }
+    var showsShares: Binding<Bool>?
+    var format: (Double) -> String
+
+    var body: some View {
+        // One track is always 100%.
+        if let showsShares, tracks.count > 1 {
+            rows(showsShares.wrappedValue)
+                .contentShape(.rect)
+                .onTapGesture { withAnimation(.snappy) { showsShares.wrappedValue.toggle() } }
+                .accessibilityElement(children: .contain)
+                .accessibilityAction(named: showsShares.wrappedValue ? "Show amounts" : "Show percentages") { showsShares.wrappedValue.toggle() }
+        } else {
+            rows(false)
+        }
+    }
+
+    private func rows(_ asShares: Bool) -> some View {
+        let total = amounts.reduce(0) { $0 + ($1 ?? 0) }
+        return VStack(spacing: 6) {
+            ForEach(Array(zip(tracks, amounts)), id: \.0.id) { track, amount in
+                KeyRow(color: color(track.id), name: track.name, isEstimate: track.isEstimate, isDashed: isDashed(track.id),
+                       value: amount.map { asShares ? Units.share($0, of: total) : format($0) } ?? "–")
             }
         }
     }
@@ -159,7 +190,7 @@ struct KeyRow: View {
             Text(name).foregroundStyle(Theme.text)
             if isEstimate { Text("est.").foregroundStyle(Theme.caution).accessibilityLabel("estimated") }
             Spacer(minLength: 8)
-            Text(value).foregroundStyle(Theme.text)
+            Text(value).foregroundStyle(Theme.text).contentTransition(.numericText())
         }
         .font(.figure)
         .lineLimit(1)

@@ -58,6 +58,15 @@ struct HistoryTests {
         #expect(Units.money(1234) == "$1234")
     }
 
+    @Test func shares() {
+        #expect(Units.share(2810, of: 3326) == "84%")
+        #expect(Units.share(516, of: 3326) == "16%")
+        #expect(Units.share(5, of: 5) == "100%")
+        #expect(Units.share(0, of: 5) == "0%")
+        #expect(Units.share(0.001, of: 5) == "<1%")
+        #expect(Units.share(0, of: 0) == "–")
+    }
+
     @Test func prices() {
         #expect(Electricity.parse("0.42") == 0.42)
         #expect(Electricity.parse(" 0,42 ") == 0.42)

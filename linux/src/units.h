@@ -22,6 +22,7 @@ public:
     Q_INVOKABLE static QString watts(double value);
     Q_INVOKABLE static QString energy(double wh);
     Q_INVOKABLE static QString money(double dollars);
+    Q_INVOKABLE static QString share(double value, double total);
     Q_INVOKABLE static QString tokens(double count);
     Q_INVOKABLE static QString price(double dollars);
     Q_INVOKABLE static double parsePrice(const QString &text);

@@ -58,6 +58,13 @@ enum Units {
 
     static func axisPercent(_ value: Double) -> String { fixed(value, 0) + "%" }
 
+    /// A part of a total, such as `84%`. One too small to round to 1% is not shown as nothing.
+    static func share(_ value: Double, of total: Double) -> String {
+        guard value.isFinite, total.isFinite, total > 0 else { return "–" }
+        let percent = value / total * 100
+        return percent > 0 && percent < 0.5 ? "<1%" : fixed(percent, 0) + "%"
+    }
+
     static func tokens(_ count: Double) -> String {
         guard count.isFinite, count > 0 else { return "0" }
         let units = ["", "K", "M", "B", "T"]
