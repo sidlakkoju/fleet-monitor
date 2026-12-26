@@ -15,6 +15,11 @@ Column {
     property real end
     property string heading
     property string summary: "average"
+    property bool canShowShares: false
+    property bool showsShares: false
+    readonly property bool isSwitchable: canShowShares && tracks.length > 1 // one track is always 100%
+    readonly property real total: tracks.reduce((sum, track) => sum + Math.max(0, valueOf(track)), 0)
+    signal sharesToggled()
     property var format: value => Units.fixed(value, 0)
     readonly property string barName: ({ day: "hour", week: "day", month: "day", year: "month" })[range] ?? ""
     property string note: chart.isPicked ? chart.pickedLabel : isBars ? "per " + barName + ", " + chart.unit : summary
@@ -53,6 +58,8 @@ Column {
         width: parent.width
         spacing: 6
 
+        HoverHandler { enabled: view.isSwitchable; cursorShape: Qt.PointingHandCursor }
+        TapHandler { enabled: view.isSwitchable; onTapped: view.sharesToggled() }
         Repeater {
             model: view.tracks.length
 
@@ -76,7 +83,8 @@ Column {
                 }
                 Mono { id: name; value: track.name; x: 18; width: Math.min(implicitWidth, parent.width - 18 - number.width - 50) }
                 Mono { visible: track.isEstimate; value: "est."; color: Theme.caution; anchors { left: name.right; leftMargin: 8 } }
-                Mono { id: number; anchors.right: parent.right; value: amount < 0 && !view.isBars ? "–" : view.format(Math.max(0, amount)) }
+                Mono { id: number; anchors.right: parent.right; value: amount < 0 && !view.isBars ? "–"
+                                                                : view.isSwitchable && view.showsShares ? Units.share(Math.max(0, amount), view.total) : view.format(Math.max(0, amount)) }
             }
         }
     }

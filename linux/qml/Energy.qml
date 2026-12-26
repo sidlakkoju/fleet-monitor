@@ -77,6 +77,8 @@ Scroller {
                 isBars: true
                 tracks: page.data_.energy ?? []
                 range: page.range; start: page.data_.start; end: page.data_.end
+                showsShares: Settings.energyShowsShares
+                onSharesToggled: Settings.energyShowsShares = !Settings.energyShowsShares
                 format: wh => Units.energy(wh) + " · " + Units.money(wh / 1000 * Settings.price)
             }
             ChartBox {
@@ -86,6 +88,8 @@ Scroller {
                 fills: page.isSingle
                 tracks: page.data_.power ?? []
                 range: page.range; start: page.data_.start; end: page.data_.end
+                showsShares: Settings.powerShowsShares
+                onSharesToggled: Settings.powerShowsShares = !Settings.powerShowsShares
                 format: value => Units.watts(value).trim()
             }
             Banner {

@@ -34,6 +34,14 @@ QString Units::percent(double value)
     return (QString::number(std::llround(value)) + u'%').rightJustified(4);
 }
 
+QString Units::share(double value, double total)
+{
+    if (!std::isfinite(value) || !std::isfinite(total) || total <= 0)
+        return QStringLiteral("–");
+    const double percent = value / total * 100;
+    return percent > 0 && percent < 0.5 ? QStringLiteral("<1%") : fixed(percent, 0) + u'%';
+}
+
 QString Units::bytes(double value)
 {
     const auto [number, unit] = scaled(value);

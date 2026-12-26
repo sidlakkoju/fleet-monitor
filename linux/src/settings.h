@@ -12,6 +12,8 @@ class AppSettings : public QObject {
     Q_PROPERTY(double price READ price WRITE setPrice NOTIFY changed)
     Q_PROPERTY(double usualPrice READ usualPrice CONSTANT)
     Q_PROPERTY(QString energyRange READ energyRange WRITE setEnergyRange NOTIFY changed)
+    Q_PROPERTY(bool energyShowsShares READ energyShowsShares WRITE setEnergyShowsShares NOTIFY changed)
+    Q_PROPERTY(bool powerShowsShares READ powerShowsShares WRITE setPowerShowsShares NOTIFY changed)
     Q_PROPERTY(QString loadRange READ loadRange WRITE setLoadRange NOTIFY changed)
     Q_PROPERTY(QString aiRange READ aiRange WRITE setAIRange NOTIFY changed)
     Q_PROPERTY(QString monoFamily READ monoFamily CONSTANT)
@@ -26,12 +28,16 @@ public:
     static double usualPrice() { return 0.30; }
     double price() const { return m_store.value("electricityPrice", usualPrice()).toDouble(); }
     QString energyRange() const { return choice("energyRange", {"day", "week", "month", "year"}, "day"); }
+    bool energyShowsShares() const { return m_store.value("energyShowsShares", false).toBool(); }
+    bool powerShowsShares() const { return m_store.value("powerShowsShares", false).toBool(); }
     QString loadRange() const { return choice("loadRange", {"day", "week", "month", "year"}, "day"); }
     QString aiRange() const { return choice("aiUsageRange", {"day", "week", "month"}, "week"); }
     bool showsTray() const { return m_store.value("showsTray", true).toBool(); }
 
     void setPrice(double price) { set("electricityPrice", price); }
     void setEnergyRange(const QString &range) { set("energyRange", range); }
+    void setEnergyShowsShares(bool shows) { set("energyShowsShares", shows); }
+    void setPowerShowsShares(bool shows) { set("powerShowsShares", shows); }
     void setLoadRange(const QString &range) { set("loadRange", range); }
     void setAIRange(const QString &range) { set("aiUsageRange", range); }
     void setShowsTray(bool shows) { set("showsTray", shows); }

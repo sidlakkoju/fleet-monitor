@@ -29,6 +29,8 @@ The panels are as before, plus:
 
 For all devices or one: the total and its cost, energy per hour, day or month, and power. For one device also its battery and where the numbers come from. CPU, GPU and memory are not here.
 
+Tapping or clicking the values below the energy or power chart switches them between amounts, `2.81 kWh · $0.84`, and shares of the total of the rows, `84%`. Each chart remembers its own choice. A picked time shows the shares at that time. With a single row there is nothing to switch. A share too small to round to 1% reads `<1%`.
+
 ## AI usage
 
 Limits show what is **left**, never what is used.

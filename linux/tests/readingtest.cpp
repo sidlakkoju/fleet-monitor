@@ -44,6 +44,10 @@ private slots:
         QCOMPARE(Units::energy(96.2), "96 Wh");
         QCOMPARE(Units::money(0.372), "$0.37");
         QCOMPARE(Units::money(0.001), "<$0.01");
+        QCOMPARE(Units::share(2810, 3326), "84%");
+        QCOMPARE(Units::share(0, 5), "0%");
+        QCOMPARE(Units::share(0.001, 5), "<1%");
+        QCOMPARE(Units::share(0, 0), "–");
         QCOMPARE(Units::price(0.3), "0.30");
         QCOMPARE(Units::price(0.1234), "0.1234");
         QCOMPARE(Units::parsePrice("0,25"), 0.25);
