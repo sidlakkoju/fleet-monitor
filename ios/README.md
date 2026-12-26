@@ -39,7 +39,7 @@ open FleetMonitor.xcodeproj
 - Without a provisioning profile there is no data protection keychain, so this version keeps the machines in the login keychain. It does not see the machines saved by the TestFlight version.
 - Nothing can be switched on until the app is in an Applications folder. `AppMover` moves it there and opens it again.
 
-`deploy/release-mac.sh <commit>` builds, signs, notarizes and staples `build/Fleety-macOS.dmg`. It needs a Developer ID Application certificate and, once, credentials for Apple's notary service:
+`deploy/release-mac.sh <commit> <version>` builds, signs, notarizes and staples `build/Fleety-macOS.dmg`. It needs a Developer ID Application certificate and, once, credentials for Apple's notary service:
 
 ```sh
 xcrun notarytool store-credentials fleety-notary --apple-id <Apple ID> --team-id <team ID>
