@@ -194,8 +194,13 @@ extension View {
             .chartXAxis {
                 AxisMarks(values: step.values(span)) { mark in
                     AxisGridLine().foregroundStyle(Theme.unlit)
-                    if span.upperBound.timeIntervalSince(mark.as(Date.self) ?? .distantPast) > step.margin {
-                        AxisValueLabel(format: step.format, centered: step.isCentered).foregroundStyle(Theme.dim)
+                    if !step.isCentered, span.upperBound.timeIntervalSince(mark.as(Date.self) ?? .distantPast) > step.margin {
+                        AxisValueLabel(format: step.format).foregroundStyle(Theme.dim)
+                    }
+                }
+                if step.isCentered {
+                    AxisMarks(values: step.values(span).map { $0 + 43200 }.filter(span.contains)) { _ in
+                        AxisValueLabel(format: step.format, anchor: .top).foregroundStyle(Theme.dim)
                     }
                 }
             }

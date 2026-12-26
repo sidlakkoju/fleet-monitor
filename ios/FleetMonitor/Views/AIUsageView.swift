@@ -189,7 +189,7 @@ private struct TokenPanel: View {
                 Fact(name: "new input", value: Units.tokens(total.input)),
                 Fact(name: "cache writes", value: Units.tokens(total.cacheWrite)),
                 Fact(name: "output", value: Units.tokens(total.output)),
-            ], minimum: 96)
+            ], minimum: 130)
         }
     }
 }
