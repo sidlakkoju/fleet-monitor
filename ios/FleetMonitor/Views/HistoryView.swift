@@ -13,6 +13,7 @@ struct HistoryView: View {
         var machine: Machine.ID?
         var range: HistoryRange
         var isActive: Bool
+        var reloads: Int
     }
 
     private struct Entry: Identifiable {
@@ -73,7 +74,7 @@ struct HistoryView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .task(id: Refresh(machine: machineID, range: range, isActive: model.historyMayLoad)) {
+        .task(id: Refresh(machine: machineID, range: range, isActive: model.historyMayLoad, reloads: model.reloads)) {
             guard model.historyMayLoad else { return }
             while !Task.isCancelled {
                 await load()

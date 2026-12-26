@@ -4,6 +4,9 @@ import SwiftUI
 /// What is left of every AI plan, and the tokens used.
 struct AIUsageView: View {
     @Environment(FleetModel.self) private var model
+    #if os(macOS)
+    @Environment(ComputerSetup.self) private var setup: ComputerSetup?
+    #endif
     @AppStorage("aiUsageRange") private var range = HistoryRange.week
     @State private var tokens = TokenStore()
     @State private var width = 0.0
@@ -12,6 +15,7 @@ struct AIUsageView: View {
         var machines: [Machine]
         var range: HistoryRange
         var isActive: Bool
+        var reloads: Int
     }
 
     private var machines: [Machine] { model.machines.map(\.machine) }
@@ -64,7 +68,7 @@ struct AIUsageView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .loadsAIUsage(while: model.historyMayLoad, range: range)
-        .task(id: Refresh(machines: machines, range: range, isActive: model.historyMayLoad)) {
+        .task(id: Refresh(machines: machines, range: range, isActive: model.historyMayLoad, reloads: model.reloads)) {
             guard model.historyMayLoad else { return }
             while !Task.isCancelled {
                 await tokens.load(machines, range: range)
@@ -95,6 +99,24 @@ struct AIUsageView: View {
         if let machine = unread.first, let problem = model.ai.problems[machine.id], unread.count == machines.count {
             Banner(icon: "exclamationmark.triangle", text: "\(machine.name): \(problem.title). \(problem.text)")
         }
+        #if os(macOS)
+        if setup != nil {
+            ContentUnavailableView {
+                Label("No AI plans", systemImage: "sparkles")
+            } description: {
+                Text("Turn on AI usage to see what is left of your Claude, Codex and Grok plans. The limits show up here a minute later.")
+            } actions: {
+                Button("Set up this computer") { model.sheet = .setup }
+            }
+        } else {
+            noPlans
+        }
+        #else
+        noPlans
+        #endif
+    }
+
+    private var noPlans: some View {
         ContentUnavailableView {
             Label("No AI plans", systemImage: "sparkles")
         } description: {
@@ -444,11 +466,12 @@ private struct AIUsageLoader: ViewModifier {
         var machines: [Machine]
         var range: HistoryRange?
         var isActive: Bool
+        var reloads: Int
     }
 
     func body(content: Content) -> some View {
         let machines = model.machines.map(\.machine)
-        content.task(id: Refresh(machines: machines, range: range, isActive: isActive)) {
+        content.task(id: Refresh(machines: machines, range: range, isActive: isActive, reloads: model.reloads)) {
             guard isActive else { return }
             while !Task.isCancelled {
                 await model.ai.load(machines, range: range)

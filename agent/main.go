@@ -17,10 +17,13 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
 )
+
+const maxLogSize = 1 << 20
 
 var version = "dev" // set with -ldflags "-X main.version=..."
 
@@ -38,6 +41,7 @@ func main() {
 	local := flag.Bool("local", false, "serve this machine's metrics to the desktop app over stdin and stdout, without a token or a port")
 	setupAction := flag.String("setup", "", "used by the desktop apps: status, monitoring-on, monitoring-off, ai-on, ai-off, access or pair; prints JSON")
 	createToken := flag.Bool("create-token", false, "make the token file first if there is none")
+	logFile := flag.String("log-file", "", "add the log to this file instead of stderr; ~/ is the home folder")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
@@ -63,6 +67,11 @@ func main() {
 		return
 	}
 
+	if *logFile != "" {
+		if err := logTo(expandHome(*logFile, home)); err != nil {
+			log.Fatal(err)
+		}
+	}
 	if *createToken {
 		if err := ensureToken(*tokenFile); err != nil {
 			log.Fatal(err)
@@ -108,6 +117,29 @@ func main() {
 		MaxHeaderBytes:    8 << 10,
 	}
 	log.Fatal(srv.Serve(ln))
+}
+
+func expandHome(path, home string) string {
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		return filepath.Join(home, rest)
+	}
+	return path
+}
+
+func logTo(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if st, err := f.Stat(); err == nil && st.Size() > maxLogSize {
+		f.Truncate(0)
+	}
+	log.SetOutput(f)
+	log.SetFlags(log.LstdFlags)
+	return debug.SetCrashOutput(f, debug.CrashOptions{})
 }
 
 func runLocal(home, tokenFile, historyDir string, port int) error {

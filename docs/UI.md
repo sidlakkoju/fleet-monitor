@@ -23,11 +23,14 @@ Steps that need the person appear below the switches, one row each, only while t
 
 | When | Row | Button |
 |---|---|---|
+| The Mac app was opened from the DMG or Downloads | `Move Fleety to the Applications folder first, so it can stay in the background.` | **Move to Applications** |
 | The AppImage is not in the menu (Linux) | `Add Fleety to your applications menu.` | **Add** |
 | Tailscale is missing | `Install Tailscale to reach this computer from your other devices.` | **Get Tailscale** |
 | Tailscale is not connected | `Connect Tailscale to reach this computer from your other devices.` | **Open Tailscale** (Mac), none on Linux |
 | macOS wants approval | `Allow Fleety in the background: turn on Fleety in Login Items.` | **Open System Settings** |
 | Linux keeps power readings from the user | `Allow Fleety to read the power sensors. Asks for your password once.` | **Allow** |
+
+The first two can show before anything is on. On the Mac nothing can be switched on until the app is moved. The others show only while background monitoring is on.
 
 When the agent answers, a last row says `See this computer on your iPhone.` with the button **Show code**. It shows a QR code and `Scan this in Fleety. It works once, for 10 minutes.`
 

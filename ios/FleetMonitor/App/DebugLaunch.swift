@@ -5,6 +5,7 @@ struct DebugLaunch {
     var machines: [Machine]?
     var route: String?
     var section: String?
+    var setup: String?
 
     static let current = DebugLaunch(environment: ProcessInfo.processInfo.environment, arguments: ProcessInfo.processInfo.arguments)
 
@@ -17,6 +18,7 @@ struct DebugLaunch {
         machines = value("FLEET_DEBUG_MACHINES").map(Self.parse)
         route = value("FLEET_DEBUG_ROUTE")
         section = value("FLEET_DEBUG_SECTION")
+        setup = value("FLEET_DEBUG_SETUP")
     }
 
     private static func parse(_ json: String) -> [Machine] {

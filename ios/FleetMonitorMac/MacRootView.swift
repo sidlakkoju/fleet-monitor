@@ -63,6 +63,7 @@ struct MacRootView: View {
             case .link(let link): LinkConfirmView(link: link)
             case .pair(let pairing): PairConfirmView(pairing: pairing)
             case .badLink(let text): BadLinkView(text: text)
+            case .setup: SetupView()
             }
         }
         .onOpenURL { model.open($0) }

@@ -89,9 +89,6 @@ func (s *setup) do(action string, out io.Writer) error {
 		if err = ensureToken(s.tokenFile); err == nil {
 			err = s.install()
 		}
-		if err == nil {
-			s.waitForAnswer()
-		}
 	case "monitoring-off":
 		err = s.uninstall()
 	case "ai-on":
