@@ -183,3 +183,35 @@ Each line is one JSON object. The app sends a path and picks the id; answers car
 - Snapshots and streams are read by the process itself.
 - `/v1/history`, `/v1/ai`, `/v1/tokens` and the sample's `energy` come from the agent installed on the same machine, if it answers on the machine's own Tailscale address. It never writes to that agent's files.
 - Without that agent, the history is read from its log on disk, `energy` from the power sensors and that log, and tokens are counted into `~/.local/share/fleety`. AI limits are then missing.
+
+## Setup mode
+
+`fleet-agent -setup <action>` is how the desktop apps set up the computer they run on. It does one thing, prints one JSON object and exits. The exit status is 0 even if the action failed; `error` then says why, and the rest is the state after it.
+
+| Action | |
+|---|---|
+| `status` | Changes nothing |
+| `monitoring-on` | Linux: copies itself to `~/.local/bin/fleet-agent`, makes a token if there is none, and starts the systemd user service. Mac: makes the token, and removes an agent from the install script. The Mac app starts its own copy with `SMAppService`. |
+| `monitoring-off` | Stops and removes that agent. The token and history stay. |
+| `ai-on`, `ai-off` | Same as `-ai-usage` |
+| `access` | Linux only: asks for an administrator with `pkexec`, then lets the user's group read the CPU's energy counter, and allows port 9977 from the tailnet in ufw or firewalld if one is on. `error` is `cancelled` if the person declined. |
+| `pair` | Makes a setup code like `-pair-code` |
+
+```jsonc
+{
+  "v": 1,
+  "version": "0.2.0",             // of this program
+  "tailscale": "connected",       // or disconnected, missing
+  "monitoring": {
+    "supported": true,            // false without a systemd user session
+    "on": true,                   // on a Mac: an agent from the install script
+    "answers": true,              // on its Tailscale address
+    "version": "0.2.0",           // of the installed agent
+    "byApp": true                 // false: it came from the install script
+  },
+  "ai": {"on": false, "tools": ["Claude", "Codex"]},
+  "access": "needed",             // granted, not_needed
+  "pairing": {"link": "fleety://pair?…", "qr": ["1111111…"], "secs": 600},  // pair only; 1 is black
+  "error": "…"
+}
+```

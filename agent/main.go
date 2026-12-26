@@ -36,6 +36,8 @@ func main() {
 	historyDir := flag.String("history-dir", filepath.Join(home, ".local/share/fleet-monitor"), "where the power and usage log is kept")
 	aiUsage := flag.String("ai-usage", "", "on or off: whether to read the limits of your AI plans, using the logins on this machine")
 	local := flag.Bool("local", false, "serve this machine's metrics to the desktop app over stdin and stdout, without a token or a port")
+	setupAction := flag.String("setup", "", "used by the desktop apps: status, monitoring-on, monitoring-off, ai-on, ai-off, access or pair; prints JSON")
+	createToken := flag.Bool("create-token", false, "make the token file first if there is none")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
@@ -48,6 +50,12 @@ func main() {
 		return
 	}
 
+	if *setupAction != "" {
+		if err := newSetup(home, *tokenFile, *port).do(*setupAction, os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if *local {
 		if err := runLocal(home, *tokenFile, *historyDir, *port); err != nil {
 			log.Fatal(err)
@@ -55,6 +63,11 @@ func main() {
 		return
 	}
 
+	if *createToken {
+		if err := ensureToken(*tokenFile); err != nil {
+			log.Fatal(err)
+		}
+	}
 	token, err := loadToken(*tokenFile)
 	if err != nil {
 		log.Fatal(err)

@@ -4,7 +4,7 @@ Qt 6 and QML, with KDE Frameworks for the tray icon, colours and single instance
 
 ## Install
 
-On Arch and CachyOS:
+The [releases](https://github.com/sidlakkoju/fleet-monitor/releases/latest) have packages with everything inside. To build it yourself, on Arch and CachyOS:
 
 ```sh
 sudo pacman -S --needed base-devel cmake ninja go qt6-base qt6-declarative qt6-websockets qtkeychain-qt6 kirigami \
@@ -15,6 +15,14 @@ deploy/install-linux-app.sh
 Other distributions have the same packages under other names; that has not been tried. It needs GCC 13 or later.
 
 The script builds in `build/linux-app` and installs to `~/.local`: `bin/fleety`, `lib/fleety/fleety-local`, a menu entry and icons. It also makes Fleety open `fleety://` links. It does not touch an installed `fleet-agent`. Run it again to upgrade. `deploy/uninstall-linux-app.sh` removes the app, and with `--purge` its settings too.
+
+## Make a release
+
+```sh
+deploy/release-linux.sh 0.2.0
+```
+
+It needs only Docker, and writes an AppImage and packages for Debian, Fedora and Arch to `build/release`. They hold the same folder: the app, `fleety-local`, and Qt, KDE Frameworks and the Breeze icons and style from Debian 13. The packages put it in `/opt/fleety`. Libraries that must match the computer's drivers, such as OpenGL and Wayland, are listed in `deploy/linux-bundle/system-libraries` and are not included.
 
 ## Add a machine
 
@@ -32,6 +40,8 @@ A link given as an argument can be seen by other users of the computer for a mom
 - `src/agentclient` talks to other machines: only tailnet addresses, no proxy, no redirects.
 - `src/localagent` reads this computer. It starts `fleety-local`, a copy of the agent, with `-local` and talks to it over a pipe, as described in [docs/PROTOCOL.md](../docs/PROTOCOL.md#local-mode). It runs with the user's rights and ends with the app.
 - If this computer is also paired, only the paired entry is shown. It is still read through `fleety-local`, so it does not go offline with its agent.
+- `src/setup` is the **Set up this computer** dialog. It runs `fleety-local -setup` as described in [docs/PROTOCOL.md](../docs/PROTOCOL.md#setup-mode), which copies the agent to `~/.local/bin` and starts it as a systemd user service. At start it replaces an older agent that the app installed.
+- `src/appimage` puts the AppImage in the applications menu.
 - `src/pairing` sends the setup code once, over a plain socket, so that no library can repeat the request.
 - `src/vault` keeps addresses and tokens in the wallet (KWallet or another Secret Service). Without one it uses `~/.config/fleety/machines.json`, readable only by the user.
 - `src/historystore`, `src/aiusage` and `src/tokenusage` turn the agents' answers into what the pages show.
@@ -53,6 +63,6 @@ To try the app without other machines, run `node ios/tools/mock-agent.mjs` and s
 | `FLEET_DEBUG_MACHINES` | JSON, `[{"name":"desktop","host":"127.0.0.1","port":19977,"token":".."}]`. Held in memory; the wallet is not touched. |
 | `FLEETY_LOCAL_AGENT` | The program that reads this computer: `cd agent && go build -o fleety-local .` |
 | `FLEET_DEBUG_NO_LOCAL` | Set it to hide this computer |
-| `FLEET_DEBUG_ROUTE` | `detail:<name>`, `energy:all`, `energy:<name>`, `ai`, `settings`, `panel`, `add`, `paste`, `edit:<name>` or `link:<url>` |
+| `FLEET_DEBUG_ROUTE` | `detail:<name>`, `energy:all`, `energy:<name>`, `ai`, `settings`, `panel`, `add`, `paste`, `setup`, `edit:<name>` or `link:<url>` |
 | `FLEET_DEBUG_SHOT` | Saves the open windows to this path plus `.png`, then quits |
 | `FLEET_DEBUG_SHOT_AFTER`, `FLEET_DEBUG_SCROLL`, `FLEET_DEBUG_SIZE` | Seconds, pixels, and a window size such as `1120x780` |

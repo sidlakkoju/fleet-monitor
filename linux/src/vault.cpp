@@ -1,5 +1,7 @@
 #include "vault.h"
 
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -75,11 +77,26 @@ void WalletVault::setUsed(bool used)
     }
 }
 
+static bool hasWallet()
+{
+    static const QStringList wallets{"org.freedesktop.secrets", "org.kde.kwalletd6", "org.kde.kwalletd5"};
+    const QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return false;
+    const QStringList names = bus.interface()->registeredServiceNames().value() + bus.interface()->activatableServiceNames().value();
+    return std::ranges::any_of(wallets, [&](const QString &wallet) { return names.contains(wallet); });
+}
+
 void WalletVault::load(const Loaded &done)
 {
     m_usesFile = m_file.exists();
     if (m_usesFile) {
         m_file.load(done);
+        return;
+    }
+    if (!wasUsed() && !hasWallet()) {
+        m_usesFile = true;
+        done(QList<Machine>{});
         return;
     }
     auto *job = new QKeychain::ReadPasswordJob(m_service, this);

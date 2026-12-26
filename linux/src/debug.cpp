@@ -41,7 +41,7 @@ void Debug::apply(FleetModel *model, QQmlApplicationEngine *engine)
             model->openEnergy(id.isEmpty() ? "all" : id);
         else if (kind == "ai")
             model->go("ai");
-        else if (kind == "add" || kind == "paste" || kind == "edit")
+        else if (kind == "add" || kind == "setup" || kind == "paste" || kind == "edit")
             model->showSheet(kind, id);
         else if (kind == "link")
             model->openLink(target);

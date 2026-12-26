@@ -163,6 +163,11 @@ Item {
     }
 
     Loader {
+        active: Fleet.sheet === "setup"
+        sourceComponent: SetupSheet {}
+    }
+
+    Loader {
         active: Fleet.sheet === "add" || Fleet.sheet === "edit"
         sourceComponent: MachineForm {}
     }

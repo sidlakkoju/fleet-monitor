@@ -52,6 +52,7 @@ public:
     ~FleetModel() override;
 
     void load();
+    void reload();
     void setExchange(const MakeExchange &make) { m_makeExchange = make; }
     void setHosts(const std::function<QStringList()> &hosts) { m_findHosts = hosts; }
 
