@@ -8,6 +8,7 @@ Plain HTTP on the machine's Tailscale IPv4 address, TCP port **9977**. Tailscale
 | `GET /v1/stream?detail=0\|1&interval=<ms>` | WebSocket. The server sends one JSON sample per text message. `interval` is 1000 to 10000, default 2000. The client sends nothing. |
 | `GET /v1/history?range=day\|week\|month\|year&tz=<IANA name>` | Logged power and usage. See below. `404` from an agent that is too old. |
 | `GET /v1/ai?range=day\|week\|month&tz=<IANA name>` | Limits of the user's AI plans. See below. `404` from an agent that is too old. |
+| `GET /v1/tokens?range=day\|week\|month&tz=<IANA name>` | Tokens used by Claude Code, Codex and Grok Build. See below. `404` from an agent that is too old. |
 | `GET /v1/status` | `{sampling, clients, detail, samples, agent}`. Never triggers sampling; used to check that the agent went idle. |
 | `POST /v1/pair` | Trades a one-time setup code for the token. See below. |
 
@@ -112,6 +113,26 @@ Off until the user runs `fleet-agent -ai-usage on`. The agent then asks each pro
 - For the same `id` from two machines, take the newer `readAt` and merge the points.
 - Range is `day` (10-minute steps), `week` (1 hour) or `month` (6 hours). Steps without readings are left out.
 
+## Tokens
+
+Counted from the logs that Claude Code, Codex and Grok Build keep on the machine. It is on when AI usage is on, and makes no request to a provider. The agent reads what is new in the logs once an hour, and when this route is asked, at most once a minute. The first time can take a while: the answer comes at once with `"scanning": true` and what is known so far. Ask again after a few seconds.
+
+```jsonc
+{
+  "v": 1, "enabled": true, "scanning": false,
+  "start": 1797624000, "end": 1798228800,   // days follow tz
+  "providers": [{
+    "id": "claude", "name": "Claude",       // claude, codex or grok
+    "total": {"input": 0, "cacheRead": 0, "cacheWrite": 0, "output": 0},   // input is what was neither read from nor written to the cache
+    "models": [{"name": "claude-opus-5-6", "tokens": 0}],   // all four added up, most first
+    "bars": [{"t": 1797624000, "end": 1797710400, "input": 0, "cacheRead": 0, "cacheWrite": 0, "output": 0}]
+  }]
+}
+```
+
+- Bars are hours for `day`, and days otherwise. Bars without tokens are left out.
+- Each machine counts its own logs, so add the machines up, for the same `id` and `t`.
+
 ## Sample
 
 [`agent/model.go`](../agent/model.go) is the reference. Sizes are bytes, throughput is bytes per second, percentages are 0 to 100 unless noted, and `ts` is Unix milliseconds. Fields marked optional are absent, not null.
@@ -128,6 +149,8 @@ Off until the user runs `fleet-agent -ai-usage on`. The agent then asks each pro
   "net": [{"name": "eth0", "rx": 0, "tx": 0, "rxTotal": 0, "txTotal": 0, "virtual": false}],
   // optional; minutes, watts, cycles and healthPc are optional inside it
   "battery": {"percent": 80, "state": "discharging", "minutes": 240, "watts": 9.5, "cycles": 120, "healthPc": 91},
+  // optional; watts is the newest reading, up to 15 seconds old, todayWh since midnight on the machine. Both include estimates
+  "energy": {"watts": 84.2, "todayWh": 1240.5},
 
   // only when detail is true, and each is still optional
   "gpus": [{"name": "NVIDIA GeForce RTX 5080", "util": 13, "memUsed": 0, "memTotal": 0, "unified": false,

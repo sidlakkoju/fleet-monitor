@@ -56,8 +56,8 @@ private struct FleetCommands: Commands {
             Button("Add Machine by Hand…") { add(.add) }.keyboardShortcut("n", modifiers: [.command, .shift])
         }
         CommandGroup(before: .toolbar) {
-            Button("Live") { model.showsHistory = false }.keyboardShortcut("1")
-            Button("History") { model.showsHistory = true }.keyboardShortcut("2")
+            Button("Performance") { model.showsEnergy = false }.keyboardShortcut("1")
+            Button("Energy") { model.showsEnergy = true }.keyboardShortcut("2")
             Button("AI Usage") { model.path = [.ai] }.keyboardShortcut("3")
             Divider()
         }

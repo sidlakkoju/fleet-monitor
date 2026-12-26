@@ -34,6 +34,8 @@ struct AIUsage: Decodable, Equatable, Sendable {
             return used
         }
 
+        func left(at now: Date) -> Double? { used(at: now).map { min(max(100 - $0, 0), 100) } }
+
         func resetsIn(at now: Date) -> Double? {
             resetsAt.map { $0 - now.timeIntervalSince1970 }.flatMap { $0 > 0 ? $0 : nil }
         }
@@ -107,7 +109,7 @@ struct AIAccount: Identifiable, Equatable, Sendable {
                     }
                 }
                 return HistoryTrack(id: window.id, name: window.name, points: values.sorted { $0.key < $1.key }.map { start, value in
-                    HistoryTrack.Point(start: Date(timeIntervalSince1970: start), end: Date(timeIntervalSince1970: value.end), value: value.used)
+                    HistoryTrack.Point(start: Date(timeIntervalSince1970: start), end: Date(timeIntervalSince1970: value.end), value: min(max(100 - value.used, 0), 100))
                 })
             }
             return AIAccount(newest: newest, machines: copies.map(\.machine), tracks: tracks.filter { !$0.points.isEmpty })

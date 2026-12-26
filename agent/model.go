@@ -19,6 +19,7 @@ type Sample struct {
 	Temps  []Temp    `json:"temps,omitempty"` // detail only
 	Fans   []Fan     `json:"fans,omitempty"`  // detail only
 	Procs  *ProcList `json:"procs,omitempty"` // detail only
+	Energy *Energy   `json:"energy,omitempty"`
 }
 
 type Host struct {

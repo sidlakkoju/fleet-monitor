@@ -9,17 +9,17 @@ enum Place: Hashable {
 extension FleetModel {
     var place: Place {
         get { path.last == .ai ? .ai : path.last?.machine.map(Place.machine) ?? .all }
-        set { go(to: newValue, history: showsHistory) }
+        set { go(to: newValue, energy: showsEnergy) }
     }
 
-    var showsHistory: Bool {
+    var showsEnergy: Bool {
         get { if case .history = path.last { true } else { false } }
-        set { go(to: place == .ai ? .all : place, history: newValue) }
+        set { go(to: place == .ai ? .all : place, energy: newValue) }
     }
 
-    private func go(to place: Place, history: Bool) {
-        let hasHistory = place == .machine(Machine.localID) ? false : !machines.isEmpty
-        let next: [Route] = switch (place, history && hasHistory) {
+    private func go(to place: Place, energy: Bool) {
+        let hasEnergy = place == .machine(Machine.localID) ? false : !machines.isEmpty
+        let next: [Route] = switch (place, energy && hasEnergy) {
         case (.all, false): []
         case (.all, true): [.history(nil)]
         case (.ai, _): [.ai]
@@ -37,7 +37,7 @@ struct MacRootView: View {
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
-            Sidebar().navigationSplitViewColumnWidth(min: 190, ideal: 230, max: 340)
+            Sidebar().navigationSplitViewColumnWidth(min: 210, ideal: 260, max: 340)
         } detail: {
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -45,9 +45,9 @@ struct MacRootView: View {
                 .toolbar {
                     if !model.machines.isEmpty, model.place != .ai, model.place != .machine(Machine.localID) {
                         ToolbarItem(placement: .primaryAction) {
-                            Picker("View", selection: $model.showsHistory) {
-                                Text("Live").tag(false)
-                                Text("History").tag(true)
+                            Picker("View", selection: $model.showsEnergy) {
+                                Text("Performance").tag(false)
+                                Text("Energy").tag(true)
                             }
                             .pickerStyle(.segmented)
                         }
@@ -143,7 +143,7 @@ private struct SidebarRow: View {
             StatusDot(state: state)
             VStack(alignment: .leading, spacing: 2) {
                 Text(state.machine.name).lineLimit(1)
-                Text(summary).font(.small).opacity(0.7).lineLimit(1)
+                Text(summary).font(.small).opacity(0.7).lineLimit(1).minimumScaleFactor(0.8)
             }
             Spacer(minLength: 0)
             if state.isOnline, let warning = state.sample?.warnings.first {
@@ -159,7 +159,9 @@ private struct SidebarRow: View {
 
     private var summary: String {
         guard state.isOnline, let sample = state.sample else { return state.statusText }
-        return "cpu \(Units.percent(sample.cpu.total)) · mem \(Units.percent(sample.mem.usedPercent))"
+        let parts = ["cpu \(Units.percent(sample.cpu.total).trimmed)", "mem \(Units.percent(sample.mem.usedPercent).trimmed)",
+                     sample.energy.map { "\(Units.fixed($0.watts, 0)) W" }]
+        return parts.compactMap(\.self).joined(separator: " · ")
     }
 }
 

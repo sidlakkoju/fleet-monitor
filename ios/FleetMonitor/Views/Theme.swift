@@ -42,6 +42,15 @@ enum Theme {
         return Color(red: colors[index].0, green: colors[index].1, blue: colors[index].2)
     }
 
+    static func provider(_ id: String) -> Color {
+        switch id {
+        case "claude": Color(red: 0.851, green: 0.467, blue: 0.341)
+        case "codex": Color(red: 0.098, green: 0.702, blue: 0.541)
+        case "grok": Color(red: 0.561, green: 0.522, blue: 0.961)
+        default: dim
+        }
+    }
+
     static func ramp(_ position: Double) -> Color {
         let stops = [(0.27, 0.84, 0.50), (0.96, 0.82, 0.30), (0.98, 0.38, 0.38)]
         let x = min(max(position, 0), 1) * 2

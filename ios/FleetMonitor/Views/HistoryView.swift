@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Energy and usage over time, for one machine or, without an id, for all.
+/// Energy over time, for one machine or, without an id, for all.
 struct HistoryView: View {
     var machineID: Machine.ID?
 
@@ -69,7 +69,7 @@ struct HistoryView: View {
             #endif
         }
         .background(Theme.background)
-        .navigationTitle(states.first.map { machineID == nil ? "All devices" : $0.machine.name } ?? "History")
+        .navigationTitle(title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -80,6 +80,11 @@ struct HistoryView: View {
                 try? await Task.sleep(for: .seconds(60))
             }
         }
+    }
+
+    private var title: String {
+        guard machineID != nil, let name = states.first?.machine.name else { return Device.isPhone ? "Energy" : "All devices" }
+        return Device.isPhone ? "\(name) energy" : name
     }
 
     private func load() async { await store.load(states.map(\.machine), range) }
@@ -113,21 +118,11 @@ struct HistoryView: View {
                       average: { _ in total?.power?.watts }, format: { Units.watts($0).trimmed })
                 .id("Power").column(1)
         } else {
-            Banner(icon: "bolt.slash", text: "This machine reports no power readings, so only its usage is logged.")
+            Banner(icon: "bolt.slash", text: "This machine reports no power readings.")
         }
-        LinePanel(title: "usage", accent: Theme.cpu, tracks: usage(history), color: Theme.part, range: range, span: history.span, ceiling: 100,
-                  average: { id in id == "cpu" ? total?.cpu : id == "gpu" ? total?.gpu : total?.mem },
-                  format: { Units.percent($0).trimmed })
-            .id("Usage").column(1)
         if let battery = total?.battery { batteryPanel(battery, total?.secs ?? 0).column(1) }
         if total?.power != nil { SourcePanel(parts: history.parts).id("Sources").column(0) }
         logNote(history.since)
-    }
-
-    private func usage(_ history: EnergyHistory) -> [HistoryTrack] {
-        [HistoryTrack(id: "cpu", name: "CPU", buckets: history.series) { $0.cpu },
-         HistoryTrack(id: "gpu", name: "GPU", buckets: history.series) { $0.gpu },
-         HistoryTrack(id: "memory", name: "Memory", buckets: history.series) { $0.mem }].filter { !$0.points.isEmpty }
     }
 
     private func facts(_ history: EnergyHistory) -> [Fact] {
@@ -176,11 +171,6 @@ struct HistoryView: View {
                       average: { id in entries.first { $0.id.uuidString == id }?.history.total?.power?.watts }, format: { Units.watts($0).trimmed })
                 .id("Power").column(1)
         }
-        LinePanel(title: "cpu", accent: Theme.cpu, tracks: entries.map { entry in
-            HistoryTrack(id: entry.id.uuidString, name: entry.name, buckets: entry.history.series) { $0.cpu }
-        }, color: color, range: range, span: span, ceiling: 100,
-                  average: { id in entries.first { $0.id.uuidString == id }?.history.total?.cpu }, format: { Units.percent($0).trimmed })
-            .id("Usage").column(1)
         ForEach(entries) { entry in
             HistoryLink(route: .history(entry.id), title: entry.name, detail: entry.history.total.map { total in
                 total.power == nil ? "no power readings" : "\(Units.energy(total.wh)) · \(Units.money(total.wh / 1000 * price))"

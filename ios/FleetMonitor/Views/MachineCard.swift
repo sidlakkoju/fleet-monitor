@@ -37,6 +37,7 @@ struct MachineCard: View {
             if let disk = sample.mainDisk { parts.append("disk \(Units.percent(disk.usedPercent).trimmed)") }
             if let battery = sample.battery { parts.append("battery \(Units.percent(battery.percent).trimmed), \(battery.stateText)") }
             parts.append("network down \(Units.rate(sample.netDown).trimmed), up \(Units.rate(sample.netUp).trimmed)")
+            if let energy = sample.energy { parts.append("power \(Units.watts(energy.watts).trimmed), \(Units.energy(energy.todayWh)) today") }
             parts.append("up \(Units.duration(sample.host.uptime))")
         }
         return parts.joined(separator: ". ")
@@ -83,6 +84,7 @@ struct MachineCard: View {
                      detail: column(battery.stateText), spoken: "Battery", color: batteryColor(battery))
         }
         network(sample)
+        if let energy = sample.energy { EnergyRow(energy: energy) }
     }
 
     private func column(_ text: String) -> String { text.leftPad(14) }

@@ -68,6 +68,8 @@ func main() {
 	go history.Run()
 	ai := NewAICollector(home, filepath.Dir(*tokenFile), *historyDir)
 	go ai.Run()
+	tokens := NewTokenCounter(home, filepath.Dir(*tokenFile), *historyDir)
+	go tokens.Run()
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	go func() {
@@ -78,7 +80,7 @@ func main() {
 	ln := listen(*port, *loopback)
 	log.Printf("fleet-agent %s listening on %s", version, ln.Addr())
 	srv := &http.Server{
-		Handler:           Handler(NewHub(col), token, pairHandler(store, machineName(), token), history, ai),
+		Handler:           Handler(NewHub(energyCollector{col, history}), token, pairHandler(store, machineName(), token), history, ai, tokens),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       30 * time.Second,
 		MaxHeaderBytes:    8 << 10,

@@ -15,13 +15,14 @@ struct Sample: Decodable, Equatable, Sendable {
     var temps: [Temperature]
     var fans: [Fan]
     var procs: ProcessList?
+    var energy: Energy?
 
     static let supportedVersion = 1
 }
 
 extension Sample {
     enum CodingKeys: String, CodingKey {
-        case version = "v", time = "ts", detail, host, cpu, mem, disks, diskIO, net, battery, gpus, temps, fans, procs
+        case version = "v", time = "ts", detail, host, cpu, mem, disks, diskIO, net, battery, gpus, temps, fans, procs, energy
     }
 
     init(from decoder: Decoder) throws {
@@ -40,6 +41,7 @@ extension Sample {
         temps = try c.decodeIfPresent([Temperature].self, forKey: .temps) ?? []
         fans = try c.decodeIfPresent([Fan].self, forKey: .fans) ?? []
         procs = try c.decodeIfPresent(ProcessList.self, forKey: .procs)
+        energy = try c.decodeIfPresent(Energy.self, forKey: .energy)
     }
 
     static func decode(_ data: Data) throws -> Sample {
@@ -48,6 +50,11 @@ extension Sample {
 }
 
 extension Sample {
+    struct Energy: Decodable, Equatable, Sendable {
+        var watts: Double
+        var todayWh: Double
+    }
+
     struct Host: Decodable, Equatable, Sendable {
         var name: String
         var os: String

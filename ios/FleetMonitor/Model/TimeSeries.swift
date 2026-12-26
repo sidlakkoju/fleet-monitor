@@ -42,7 +42,7 @@ struct TimeSeries: Equatable, Sendable {
 }
 
 enum Track: Hashable, Sendable {
-    case cpu, memory, swap, diskRead, diskWrite, netDown, netUp
+    case cpu, memory, swap, diskRead, diskWrite, netDown, netUp, power
     case gpu(Int)
     case interfaceDown(String)
     case interfaceUp(String)
@@ -62,6 +62,7 @@ struct History: Equatable, Sendable {
         add(.diskWrite, sample.diskWrite)
         add(.netDown, sample.netDown)
         add(.netUp, sample.netUp)
+        if let energy = sample.energy { add(.power, energy.watts) }
         for (index, gpu) in sample.gpus.enumerated() { add(.gpu(index), gpu.util) }
         for interface in sample.net {
             add(.interfaceDown(interface.name), interface.rx)

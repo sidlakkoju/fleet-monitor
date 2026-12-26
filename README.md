@@ -1,6 +1,6 @@
 # Fleety
 
-Fleety shows what your computers are doing, on your iPhone. It looks a lot like btop: CPU, memory, disks, network, GPU, temperatures and processes, live. It also keeps a history of how much power each machine used and what that cost, and it can show how much of your AI plans you have used.
+Fleety shows what your computers are doing, on your iPhone. It looks a lot like btop: CPU, memory, disks, network, GPU, temperatures and processes, live. It shows how much power each machine draws now, how much energy it used and what that cost. It can also show what is left of your AI plans and how many tokens you used.
 
 It works with Linux machines and Macs (tested on Apple silicon), over [Tailscale](https://tailscale.com). There is no account and no server in between.
 
@@ -22,7 +22,7 @@ The data in these screenshots is made up.
 
 ### Mac app
 
-There is also a native Mac app, for macOS 15 or later: the same live view and history, with your machines in a sidebar and their CPU and memory in the menu bar. The Mac it runs on shows up by itself, with no agent and no setup code. Install the agent there too if you want its processes, fans, power and history. To add other machines: it has no camera scanning, so copy the `fleety://` link from step 2 below and choose File > Paste Setup Code, or just open the link.
+There is also a native Mac app, for macOS 15 or later: the same live view and energy, with your machines in a sidebar and their CPU and memory in the menu bar. The Mac it runs on shows up by itself, with no agent and no setup code. Install the agent there too if you want its processes, fans and power. To add other machines: it has no camera scanning, so copy the `fleety://` link from step 2 below and choose File > Paste Setup Code, or just open the link.
 
 <img src="docs/screenshots/mac.png" width="92%" alt="The Mac app with two machines in the sidebar and the live view of one">
 
@@ -57,13 +57,13 @@ The agent runs as a systemd user service or a launchd agent, without root. To up
 
 - **No desktop login**, such as a server: run `loginctl enable-linger` once, so the agent starts at boot.
 - **Firewall**: allow TCP port 9977 on the Tailscale interface. With ufw: `sudo ufw allow in on tailscale0 to any port 9977 proto tcp`
-- **Power history**: Linux lets only root read the CPU's energy counter. `sudo deploy/install-linux-power.sh $USER` adds a udev rule that lets your user's group read it too. Without it you get usage history but no power.
+- **Power history**: Linux lets only root read the CPU's energy counter. `sudo deploy/install-linux-power.sh $USER` adds a udev rule that lets your user's group read it too. Without it you get CPU, GPU and memory over time but no power.
 
 ## AI usage
 
-Fleety can show the limits of your Claude, Codex and Grok Build plans: how much is used, when it resets, and how that went over the last day, week or month.
+Fleety can show the limits of your Claude, Codex and Grok Build plans: how much is left, when it resets, and how that went over the last day, week or month. It also shows how many tokens you used, per provider and model.
 
-<img src="docs/screenshots/ai-usage.png" width="30%" alt="Limits and history of a Claude and a Codex plan">
+<img src="docs/screenshots/ai-usage.png" width="30%" alt="What is left of a Claude and a Codex plan">
 
 It is off at first. Turn it on for a machine where you use these tools:
 
@@ -87,7 +87,7 @@ Each machine runs a small agent written in Go. The app connects straight to it o
 
 Live readings are taken only while the app is open. When you close it, the agent goes idle, and GPU, sensors and processes are read only while you look at that machine's screen.
 
-The history always runs. Every 15 seconds the agent logs power and usage to `~/.local/share/fleet-monitor` on that machine. The file stays under about 2 MB. AI usage, if it is on, adds about 1 MB per account and is kept for 35 days. The app charts the last day, week, month or year from it.
+The history always runs. Every 15 seconds the agent logs power and usage to `~/.local/share/fleet-monitor` on that machine. The file stays under about 2 MB. AI usage, if it is on, adds about 1 MB per account and is kept for 35 days. The app charts the last day, week, month or year from it. With AI usage on, the agent also reads the logs that Claude Code, Codex and Grok Build keep on that machine once an hour, and counts their tokens. It keeps the counts, not the text, and they do not leave the machine except to your app.
 
 ## How accurate is the power?
 

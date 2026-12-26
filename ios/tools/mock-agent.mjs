@@ -69,6 +69,7 @@ function linux(detail) {
       { name: 'tailscale0', rx: Math.round(400 * 1024 * wave(t, 12)), tx: Math.round(900 * 1024 * wave(t, 9)), rxTotal: 9 * GiB, txTotal: 21 * GiB, virtual: true },
       { name: 'docker0', rx: 0, tx: 0, rxTotal: 120 * MiB, txTotal: 88 * MiB, virtual: true },
     ],
+    energy: energy('linux'),
     somethingNew: { ignored: true },
   }
   if (detail) {
@@ -94,6 +95,7 @@ function mac(detail) {
       { name: 'en0', rx: Math.round(4 * MiB * wave(t, 22) ** 3 + 2000), tx: Math.round(900 * 1024 * wave(t, 15) ** 3 + 1200), rxTotal: 44 * GiB, txTotal: 12 * GiB, virtual: false },
       { name: 'utun4', rx: 82000, tx: 41000, rxTotal: 2 * GiB, txTotal: GiB, virtual: true },
     ],
+    energy: energy('mac'),
     battery: { percent: Math.max(5, 64 - Math.floor(t / 300)), state: 'discharging', minutes: 212, watts: round(10 + 5 * wave(t, 30)), cycles: 312, healthPc: 86 },
   }
   if (detail) {
@@ -161,7 +163,7 @@ const historyParts = {
     { id: 'rest', name: 'Charger loss', source: '10% lost in the power adapter, also for energy stored in the battery first', measured: false }],
 }
 
-function history(kind, range) {
+function historyEdges(range) {
   const now = new Date()
   const day = (offset, clock = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, clock).getTime() / 1000
   const month = offset => new Date(now.getFullYear(), now.getMonth() + offset, 1).getTime() / 1000
@@ -175,10 +177,16 @@ function history(kind, range) {
   else if (range === 'year') {
     bars = Array.from({ length: 13 }, (_, i) => month(i - 11))
     series = days(Math.round((day(0) - bars[0]) / 86400) + 1, 1)
-  } else return null
+  } else return {}
+  return { series, bars, since: month(-11) }
+}
+
+function history(kind, range) {
+  const { series, bars, since } = historyEdges(range)
+  if (!bars) return null
   const build = edges => edges.slice(1).map((e, i) => bucket(kind, edges[i], e)).filter(Boolean)
   return {
-    v: 1, range, start: bars[0], end: bars.at(-1), since: month(-11), parts: historyParts[kind],
+    v: 1, range, start: bars[0], end: bars.at(-1), since, parts: historyParts[kind],
     now: kind === 'mac' ? { watts: 21.4, power: 'battery' } : { watts: 187.2 },
     total: bucket(kind, bars[0], bars.at(-1)), series: build(series), bars: build(bars),
   }
@@ -217,6 +225,39 @@ function ai(kind, range) {
     { id: 'grok-mock', provider: 'grok', name: 'Grok Build', readAt: Math.round(now - 80), windows: [limit('plan', 'Monthly', 2592000, 1100000, 0.004)] },
   ]
   return { v: 1, enabled: true, accounts: kind === 'mac' ? [claude] : [claude, ...others], ...(range ? { start, end, step } : {}) }
+}
+
+function tokens(kind, range) {
+  const step = { day: 3600, week: 86400, month: 86400 }[range]
+  if (!step) return null
+  const { bars: edges } = historyEdges(range)
+  const now = Date.now() / 1000
+  const plans = kind === 'mac'
+    ? [['claude', 'Claude', 9e6, [['claude-opus-5-6', 0.8], ['claude-sonnet-5-6', 0.2]]]]
+    : [['claude', 'Claude', 14e6, [['claude-opus-5-6', 0.7], ['claude-sonnet-5-6', 0.25], ['claude-haiku-5-5', 0.05]]],
+      ['codex', 'Codex', 11e6, [['gpt-6.3-astra', 0.9], ['gpt-6.2-sol', 0.1]]],
+      ['grok', 'Grok Build', 2e6, [['grok-build', 1]]]]
+  const providers = plans.map(([id, name, pace, models]) => {
+    const total = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 }
+    const bars = []
+    edges.slice(1).forEach((end, i) => {
+      let sum = 0
+      for (let at = edges[i]; at < Math.min(end, now); at += 3600) sum += Math.round(hour('linux', Math.floor(at / 3600) + (kind === 'mac' ? 2 : 0)).cpu / 60 * pace * (0.3 + noise(at / 3600 + pace)))
+      if (!sum) return
+      const bar = { t: edges[i], end, input: Math.round(sum * 0.03), cacheRead: Math.round(sum * 0.93), cacheWrite: Math.round(sum * 0.03), output: Math.round(sum * 0.01) }
+      for (const k of Object.keys(total)) total[k] += bar[k]
+      bars.push(bar)
+    })
+    const all = Object.values(total).reduce((a, b) => a + b, 0)
+    return { id, name, total, models: models.map(([name, share]) => ({ name, tokens: Math.round(all * share) })), bars }
+  })
+  return { v: 1, enabled: true, scanning: false, start: edges[0], end: edges.at(-1), providers }
+}
+
+function energy(kind) {
+  const midnight = new Date().setHours(0, 0, 0, 0) / 1000
+  const today = bucket(kind, midnight, midnight + 86400)?.power.wh ?? {}
+  return { watts: round((kind === 'mac' ? 21 : 160) + (kind === 'mac' ? 9 : 90) * wave(seconds(), 40)), todayWh: round(Object.values(today).reduce((a, b) => a + b, 0)) }
 }
 
 function frame(opcode, payload = Buffer.alloc(0)) {
@@ -316,6 +357,11 @@ class Machine {
     if (url.pathname === '/v1/ai') {
       log(this.name, `ai ${url.searchParams} (${this.mode})`)
       const body = ai(this.name, url.searchParams.get('range'))
+      return this.mode === 'up' && body ? reply(200, body) : reply(body ? 500 : 400, 'failed\n')
+    }
+    if (url.pathname === '/v1/tokens') {
+      log(this.name, `tokens ${url.searchParams} (${this.mode})`)
+      const body = tokens(this.name, url.searchParams.get('range'))
       return this.mode === 'up' && body ? reply(200, body) : reply(body ? 500 : 400, 'failed\n')
     }
     if (url.pathname !== '/v1/snapshot') return reply(404, 'not found\n')

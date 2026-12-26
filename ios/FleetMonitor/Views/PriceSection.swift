@@ -22,7 +22,7 @@ struct PriceSection: View {
             if !text.isEmpty, Electricity.parse(text) == nil {
                 Text("Enter a number from 0 to 100.").foregroundStyle(Theme.critical)
             } else {
-                Text("Used for the costs in the history. Empty means $\(Units.fixed(Electricity.usual, 2)).")
+                Text("Used for the costs under Energy. Empty means $\(Units.fixed(Electricity.usual, 2)).")
             }
         }
     }

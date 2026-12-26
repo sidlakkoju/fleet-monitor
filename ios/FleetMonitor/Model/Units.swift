@@ -56,6 +56,25 @@ enum Units {
         return fixed(kwh, kwh < 9.995 ? 2 : kwh < 99.95 ? 1 : 0) + " kWh"
     }
 
+    static func axisPercent(_ value: Double) -> String { fixed(value, 0) + "%" }
+
+    static func tokens(_ count: Double) -> String {
+        guard count.isFinite, count > 0 else { return "0" }
+        let units = ["", "K", "M", "B", "T"]
+        var amount = count
+        var unit = 0
+        while amount >= 999.5, unit < units.count - 1 {
+            amount /= 1000
+            unit += 1
+        }
+        var text = fixed(amount, unit == 0 ? 0 : amount < 9.995 ? 2 : amount < 99.95 ? 1 : 0)
+        if text.contains(".") {
+            while text.hasSuffix("0") { text.removeLast() }
+            if text.hasSuffix(".") { text.removeLast() }
+        }
+        return text + units[unit]
+    }
+
     static func money(_ dollars: Double) -> String {
         guard dollars.isFinite else { return "–" }
         if dollars > 0, dollars < 0.005 { return "<$0.01" }

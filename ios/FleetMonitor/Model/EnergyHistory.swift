@@ -126,6 +126,11 @@ struct HistoryTrack: Identifiable, Equatable, Sendable {
         }
     }
 
+    func span(within span: ClosedRange<Date>) -> ClosedRange<Date> {
+        guard let first = points.first?.start, first > span.lowerBound else { return span }
+        return min(first, span.upperBound - 3600)...span.upperBound
+    }
+
     /// The points split where the agent logged nothing, so a line does not
     /// cross a night asleep.
     var runs: [[Point]] {

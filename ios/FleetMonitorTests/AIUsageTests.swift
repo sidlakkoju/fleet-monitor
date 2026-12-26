@@ -23,7 +23,7 @@ struct AIUsageTests {
         #expect(claude.newest.windows[0].used == 32)
         #expect(claude.machines == ["desktop", "laptop"])
         #expect(claude.tracks.map(\.id) == ["five_hour"])
-        #expect(claude.tracks[0].points.map(\.value) == [10, 25, 30, 31])
+        #expect(claude.tracks[0].points.map(\.value) == [90, 75, 70, 69])
         #expect(claude.tracks[0].runs.map(\.count) == [3, 1])
         #expect(accounts[1].machines == ["desktop"])
         #expect(accounts[1].newest.credits == 12.5)

@@ -34,7 +34,7 @@ struct EnergyPanel: View {
                     }
                 }
             }
-            .historyAxes(range, span)
+            .historyAxes(span)
             .dateSelection($selected)
             .frame(height: height)
             VStack(spacing: 6) {
@@ -57,19 +57,40 @@ struct LinePanel: View {
     var span: ClosedRange<Date>
     var ceiling: Double?
     var fills = false
-    var summary = "average" // what the values below the chart are when no time is picked
     var average: (String) -> Double?
     var format: (Double) -> String
 
     @State private var selected: Date?
-    @ScaledMetric(relativeTo: .footnote) private var height = 150.0
-
-    private var picked: HistoryTrack.Point? { selected.flatMap { date in tracks.lazy.compactMap { $0.point(at: date) }.first } }
 
     var body: some View {
-        let picked = picked
+        let picked = selected.flatMap { LineChart.pick(tracks, $0) }
+        Panel(title: title, note: picked.map { range.label($0.start, fine: true) } ?? "average", accent: accent) {
+            LineChart(tracks: tracks, color: color, range: range, span: span, ceiling: ceiling, fills: fills, average: average, format: format, selected: $selected)
+        }
+    }
+}
+
+struct LineChart: View {
+    var tracks: [HistoryTrack]
+    var color: (String) -> Color
+    var isDashed: (String) -> Bool = { _ in false }
+    var range: HistoryRange
+    var span: ClosedRange<Date>
+    var ceiling: Double?
+    var fills = false
+    var average: (String) -> Double?
+    var format: (Double) -> String
+    var axis: ((Double) -> String)?
+    @Binding var selected: Date?
+
+    @ScaledMetric(relativeTo: .footnote) private var height = 150.0
+
+    static func pick(_ tracks: [HistoryTrack], _ date: Date) -> HistoryTrack.Point? { tracks.lazy.compactMap { $0.point(at: date) }.first }
+
+    var body: some View {
+        let picked = selected.flatMap { Self.pick(tracks, $0) }
         let top = ceiling ?? max((tracks.flatMap(\.points).map(\.value).max() ?? 0) * 1.1, 1)
-        Panel(title: title, note: picked.map { range.label($0.start, fine: true) } ?? summary, accent: accent) {
+        VStack(alignment: .leading, spacing: 10) {
             Chart {
                 ForEach(tracks) { track in
                     ForEach(Array(track.runs.enumerated()), id: \.offset) { index, run in
@@ -80,14 +101,14 @@ struct LinePanel: View {
                     RuleMark(x: .value("Time", picked.middle)).foregroundStyle(Theme.dim.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1))
                 }
             }
-            .historyAxes(range, span)
+            .historyAxes(span, axis)
             .chartYScale(domain: 0...top)
             .dateSelection($selected)
             .frame(height: height)
             VStack(spacing: 6) {
                 ForEach(tracks) { track in
                     let value = picked.map { track.point(at: $0.middle)?.value } ?? average(track.id)
-                    KeyRow(color: color(track.id), name: track.name, isEstimate: false, value: value.map(format) ?? "–")
+                    KeyRow(color: color(track.id), name: track.name, isEstimate: false, isDashed: isDashed(track.id), value: value.map(format) ?? "–")
                 }
             }
         }
@@ -108,22 +129,33 @@ struct LinePanel: View {
                 }
                 LineMark(x: .value("Time", point.middle), y: .value(track.name, point.value), series: .value("Run", key))
                     .foregroundStyle(color(track.id))
-                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: isDashed(track.id) ? .butt : .round, lineJoin: .round, dash: isDashed(track.id) ? [5, 4] : []))
                     .interpolationMethod(.monotone)
             }
         }
     }
 }
 
-private struct KeyRow: View {
+struct KeyRow: View {
     var color: Color
     var name: String
-    var isEstimate: Bool
+    var isEstimate = false
+    var isDashed = false
     var value: String
 
     var body: some View {
         HStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 2).fill(color.opacity(isEstimate ? 0.6 : 1)).frame(width: 10, height: 10).accessibilityHidden(true)
+            Group {
+                if isDashed {
+                    HStack(spacing: 2) {
+                        Rectangle().fill(color).frame(width: 4, height: 2)
+                        Rectangle().fill(color).frame(width: 4, height: 2)
+                    }
+                } else {
+                    RoundedRectangle(cornerRadius: 2).fill(color.opacity(isEstimate ? 0.6 : 1)).frame(width: 10, height: 10)
+                }
+            }
+            .accessibilityHidden(true)
             Text(name).foregroundStyle(Theme.text)
             if isEstimate { Text("est.").foregroundStyle(Theme.caution).accessibilityLabel("estimated") }
             Spacer(minLength: 8)
@@ -136,7 +168,7 @@ private struct KeyRow: View {
     }
 }
 
-private extension View {
+extension View {
     /// Drag on the iPhone, hover on the Mac.
     func dateSelection(_ selected: Binding<Date?>) -> some View {
         #if os(macOS)
@@ -156,44 +188,64 @@ private extension View {
         #endif
     }
 
-    func historyAxes(_ range: HistoryRange, _ span: ClosedRange<Date>) -> some View {
-        chartXScale(domain: span)
+    func historyAxes(_ span: ClosedRange<Date>, _ label: ((Double) -> String)? = nil) -> some View {
+        let step = AxisStep(span)
+        return chartXScale(domain: span)
             .chartXAxis {
-                AxisMarks(values: .stride(by: range.axisStep.unit, count: range.axisStep.count)) { mark in
+                AxisMarks(values: step.values(span)) { mark in
                     AxisGridLine().foregroundStyle(Theme.unlit)
-                    if range != .month || span.upperBound.timeIntervalSince(mark.as(Date.self) ?? .distantPast) > 3 * 86400 {
-                        AxisValueLabel(format: range.axisFormat, centered: range == .week).foregroundStyle(Theme.dim)
+                    if span.upperBound.timeIntervalSince(mark.as(Date.self) ?? .distantPast) > step.margin {
+                        AxisValueLabel(format: step.format, centered: step.isCentered).foregroundStyle(Theme.dim)
                     }
                 }
             }
             .chartYAxis {
-                AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
+                AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { mark in
                     AxisGridLine().foregroundStyle(Theme.unlit)
-                    AxisValueLabel().foregroundStyle(Theme.dim)
+                    if let label, let value = mark.as(Double.self) {
+                        AxisValueLabel(label(value)).foregroundStyle(Theme.dim)
+                    } else {
+                        AxisValueLabel().foregroundStyle(Theme.dim)
+                    }
                 }
             }
     }
 }
 
-private extension HistoryRange {
-    var axisStep: (unit: Calendar.Component, count: Int) {
-        switch self {
-        case .day: (.hour, 6)
-        case .week: (.day, 1)
-        case .month: (.day, 7)
-        case .year: (.month, 2)
+private struct AxisStep {
+    var unit: Calendar.Component
+    var count: Int
+    var format: Date.FormatStyle
+    var margin = 0.0
+    var isCentered = false
+
+    func values(_ span: ClosedRange<Date>) -> [Date] {
+        let calendar = Calendar.current
+        var date = calendar.startOfDay(for: span.lowerBound)
+        if unit == .month { date = calendar.dateInterval(of: .month, for: date)?.start ?? date }
+        var dates: [Date] = []
+        while date <= span.upperBound {
+            if date >= span.lowerBound { dates.append(date) }
+            let next = calendar.date(byAdding: unit, value: count, to: date)
+            guard let next, next > date else { break }
+            date = next
         }
+        return dates
     }
 
-    var axisFormat: Date.FormatStyle {
-        switch self {
-        case .day: .dateTime.hour()
-        case .week: .dateTime.weekday(.abbreviated)
-        case .month: .dateTime.month(.abbreviated).day()
-        case .year: .dateTime.month(.abbreviated)
+    init(_ span: ClosedRange<Date>) {
+        switch span.upperBound.timeIntervalSince(span.lowerBound) / 3600 {
+        case ...7: (unit, count, format, margin) = (.hour, 2, .dateTime.hour(), 1200)
+        case ...30: (unit, count, format) = (.hour, 6, .dateTime.hour())
+        case ...60: (unit, count, format, margin) = (.hour, 12, .dateTime.weekday(.abbreviated).hour(), 14400)
+        case ...220: (unit, count, format, isCentered) = (.day, 1, .dateTime.weekday(.abbreviated), true)
+        case ...1000: (unit, count, format, margin) = (.day, 7, .dateTime.month(.abbreviated).day(), 3 * 86400)
+        default: (unit, count, format) = (.month, 2, .dateTime.month(.abbreviated))
         }
     }
+}
 
+extension HistoryRange {
     var barName: String {
         switch self {
         case .day: "hour"

@@ -5,21 +5,21 @@ import Testing
 
 @MainActor
 struct MacNavigationTests {
-    @Test func placeAndHistoryAreTwoSidesOfThePath() throws {
+    @Test func placeAndEnergyAreTwoSidesOfThePath() throws {
         let machine = Machine(name: "box", address: try MachineAddress(host: "box"), token: "t")
         let model = FleetModel(vault: MemoryVault([machine]), showsSidebar: true)
         #expect(model.place == .all)
-        model.showsHistory = true
+        model.showsEnergy = true
         #expect(model.path == [.history(nil)])
         model.place = .machine(machine.id)
         #expect(model.path == [.history(machine.id)])
         #expect(model.screen == .other)
-        model.showsHistory = false
+        model.showsEnergy = false
         #expect(model.path == [.detail(machine.id)])
         #expect(model.screen == .detail(machine.id))
         model.place = .ai
         #expect(model.path == [.ai] && model.place == .ai && model.screen == .other)
-        model.showsHistory = true
+        model.showsEnergy = true
         #expect(model.path == [.history(nil)])
         model.place = .machine(machine.id)
         model.delete([machine.id])
