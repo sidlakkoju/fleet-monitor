@@ -38,7 +38,7 @@ struct DebugLaunch {
         guard let route else { return }
         let parts = route.split(separator: ":", maxSplits: 1).map(String.init)
         let target = parts.count > 1 ? parts[1] : ""
-        let machine = model.machines.first { $0.machine.name == target }
+        let machine = model.devices.first { $0.machine.name == target }
         switch parts.first {
         case "detail": if let machine { model.path = [.detail(machine.id)] }
         case "history": model.path = [.history(machine?.id)]

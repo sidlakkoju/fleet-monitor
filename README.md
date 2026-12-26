@@ -22,7 +22,7 @@ The data in these screenshots is made up.
 
 ### Mac app
 
-There is also a native Mac app, for macOS 15 or later: the same live view and history, with your machines in a sidebar and their CPU and memory in the menu bar. It has no camera scanning, so copy the `fleety://` link from step 2 below and choose File > Paste Setup Code, or just open the link.
+There is also a native Mac app, for macOS 15 or later: the same live view and history, with your machines in a sidebar and their CPU and memory in the menu bar. The Mac it runs on shows up by itself, with no agent and no setup code. Install the agent there too if you want its processes, fans, power and history. To add other machines: it has no camera scanning, so copy the `fleety://` link from step 2 below and choose File > Paste Setup Code, or just open the link.
 
 <img src="docs/screenshots/mac.png" width="92%" alt="The Mac app with two machines in the sidebar and the live view of one">
 

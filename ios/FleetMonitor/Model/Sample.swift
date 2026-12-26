@@ -17,7 +17,9 @@ struct Sample: Decodable, Equatable, Sendable {
     var procs: ProcessList?
 
     static let supportedVersion = 1
+}
 
+extension Sample {
     enum CodingKeys: String, CodingKey {
         case version = "v", time = "ts", detail, host, cpu, mem, disks, diskIO, net, battery, gpus, temps, fans, procs
     }
@@ -54,21 +56,6 @@ extension Sample {
         var cpuModel: String
         var uptime: Double
         var agent: String
-
-        enum CodingKeys: String, CodingKey {
-            case name, os, osName, kernel, cpuModel, uptime, agent
-        }
-
-        init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            name = try c.decode(String.self, forKey: .name)
-            os = try c.decodeIfPresent(String.self, forKey: .os) ?? ""
-            osName = try c.decodeIfPresent(String.self, forKey: .osName) ?? ""
-            kernel = try c.decodeIfPresent(String.self, forKey: .kernel) ?? ""
-            cpuModel = try c.decodeIfPresent(String.self, forKey: .cpuModel) ?? ""
-            uptime = try c.decodeIfPresent(Double.self, forKey: .uptime) ?? 0
-            agent = try c.decodeIfPresent(String.self, forKey: .agent) ?? ""
-        }
     }
 
     struct CPU: Decodable, Equatable, Sendable {
@@ -177,6 +164,23 @@ extension Sample {
         var mem: Double
 
         var id: Int { pid }
+    }
+}
+
+extension Sample.Host {
+    enum CodingKeys: String, CodingKey {
+        case name, os, osName, kernel, cpuModel, uptime, agent
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        os = try c.decodeIfPresent(String.self, forKey: .os) ?? ""
+        osName = try c.decodeIfPresent(String.self, forKey: .osName) ?? ""
+        kernel = try c.decodeIfPresent(String.self, forKey: .kernel) ?? ""
+        cpuModel = try c.decodeIfPresent(String.self, forKey: .cpuModel) ?? ""
+        uptime = try c.decodeIfPresent(Double.self, forKey: .uptime) ?? 0
+        agent = try c.decodeIfPresent(String.self, forKey: .agent) ?? ""
     }
 }
 

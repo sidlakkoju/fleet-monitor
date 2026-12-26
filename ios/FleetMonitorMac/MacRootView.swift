@@ -18,7 +18,8 @@ extension FleetModel {
     }
 
     private func go(to place: Place, history: Bool) {
-        let next: [Route] = switch (place, history) {
+        let hasHistory = place == .machine(Machine.localID) ? false : !machines.isEmpty
+        let next: [Route] = switch (place, history && hasHistory) {
         case (.all, false): []
         case (.all, true): [.history(nil)]
         case (.ai, _): [.ai]
@@ -42,7 +43,7 @@ struct MacRootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.background)
                 .toolbar {
-                    if !model.machines.isEmpty, model.place != .ai {
+                    if !model.machines.isEmpty, model.place != .ai, model.place != .machine(Machine.localID) {
                         ToolbarItem(placement: .primaryAction) {
                             Picker("View", selection: $model.showsHistory) {
                                 Text("Live").tag(false)
@@ -95,8 +96,11 @@ private struct Sidebar: View {
             if !model.aiAccounts.isEmpty || model.place == .ai {
                 Label("AI usage", systemImage: "sparkles").tag(Place.ai)
             }
-            if !model.machines.isEmpty {
+            if !model.devices.isEmpty {
                 Section("Devices") {
+                    if model.showsLocal, let local = model.local {
+                        SidebarRow(state: local).tag(Place.machine(local.id))
+                    }
                     ForEach(model.machines) { state in
                         SidebarRow(state: state)
                             .tag(Place.machine(state.id))
@@ -164,7 +168,7 @@ private struct MacOverview: View {
 
     var body: some View {
         Group {
-            if model.machines.isEmpty, model.vaultNotice == nil { EmptyFleet() } else { cards }
+            if model.devices.isEmpty, model.vaultNotice == nil { EmptyFleet() } else { cards }
         }
         .navigationTitle("All devices")
     }
@@ -180,7 +184,7 @@ private struct MacOverview: View {
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 350), spacing: 16, alignment: .top)], spacing: 16) {
                     AIUsageCard()
-                    ForEach(model.machines) { state in
+                    ForEach(model.devices) { state in
                         Button { model.place = .machine(state.id) } label: { MachineCard(state: state) }
                             .buttonStyle(CardButtonStyle())
                     }

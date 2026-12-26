@@ -3,7 +3,7 @@ import SwiftUI
 @main
 struct FleetyMacApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
-    @State private var model = FleetModel.atLaunch(showsSidebar: true)
+    @State private var model = FleetModel.atLaunch(showsSidebar: true, localSource: LocalMac())
     @AppStorage(MenuBar.key) private var showsMenuBarItem = true
 
     var body: some Scene {
