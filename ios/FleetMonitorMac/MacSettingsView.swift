@@ -59,7 +59,7 @@ private struct DeviceSettings: View {
                     Button("Add by Hand…") { add(.add) }
                 }
             } footer: {
-                Text("Addresses and tokens stay in this Mac's Keychain.")
+                Text("This Mac needs no setup. Addresses and tokens of other machines stay in its Keychain.")
             }
         }
         .sheet(item: $editing) { MachineForm(machine: $0).dialog(height: 395) }

@@ -49,6 +49,12 @@ struct DetailView: View {
                         .compositingGroup()
                         .opacity(state.isStale ? 0.5 : 1)
                         .saturation(state.isStale ? 0.3 : 1)
+                        if state.machine.isLocal {
+                            Text("macOS does not let apps like Fleety read processes, fans or power. To see those and the history, install fleet-agent on this Mac and pair it.")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.dim)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     } else if state.problem == nil {
                         ProgressView("Connecting").padding(.top, 80)
                     }
@@ -128,7 +134,7 @@ private struct HostSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("\(host.osName) · up \(Units.duration(host.uptime))").foregroundStyle(Theme.text)
-            Text("kernel \(host.kernel) · agent \(host.agent)").foregroundStyle(Theme.dim)
+            Text("kernel \(host.kernel)" + (host.agent.isEmpty ? "" : " · agent \(host.agent)")).foregroundStyle(Theme.dim)
         }
         .font(.small)
         .frame(maxWidth: .infinity, alignment: .leading)

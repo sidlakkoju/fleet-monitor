@@ -103,6 +103,8 @@ enum FleetSheet: Identifiable {
 @Observable
 final class FleetModel: ActivityDriver {
     private(set) var machines: [MachineState] = []
+    private(set) var local: MachineState?
+    private(set) var showsLocal = false
     private(set) var vaultNotice: String?
     let ai = AIUsageStore()
 
@@ -125,6 +127,8 @@ final class FleetModel: ActivityDriver {
     }
 
     @ObservationIgnored private let vault: MachineVault
+    @ObservationIgnored private let localSource: LocalSource?
+    @ObservationIgnored private var localStream: SnapshotPoller?
     @ObservationIgnored private lazy var activity = Activity(driver: self)
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var client: AgentClient?
@@ -135,11 +139,17 @@ final class FleetModel: ActivityDriver {
     @ObservationIgnored private let exchange: Pairing.Exchange
     @ObservationIgnored private let showsSidebar: Bool
 
-    init(vault: MachineVault, showsSidebar: Bool = false, exchange: @escaping Pairing.Exchange = PairingClient.exchange) {
+    init(vault: MachineVault, showsSidebar: Bool = false, localSource: LocalSource? = nil,
+         exchange: @escaping Pairing.Exchange = PairingClient.exchange) {
         self.vault = vault
+        self.localSource = localSource
         self.exchange = exchange
         self.showsSidebar = showsSidebar
+        if let localSource, let address = try? MachineAddress(host: "localhost") {
+            local = MachineState(machine: Machine(id: Machine.localID, name: localSource.name, address: address, token: ""))
+        }
         load()
+        updateLocal()
     }
 
     var screen: Screen {
@@ -155,7 +165,18 @@ final class FleetModel: ActivityDriver {
         !machines.isEmpty && machines.allSatisfy { $0.problem?.isUnreachable == true }
     }
 
-    func state(_ id: Machine.ID) -> MachineState? { machines.first { $0.id == id } }
+    var devices: [MachineState] { (showsLocal ? [local].compactMap(\.self) : []) + machines }
+
+    func state(_ id: Machine.ID) -> MachineState? {
+        id == Machine.localID ? local : machines.first { $0.id == id }
+    }
+
+    private func updateLocal() {
+        guard let localSource, local != nil else { return }
+        let hosts = localSource.hosts()
+        let shows = !machines.contains { $0.machine.address.isOne(of: hosts) }
+        if shows != showsLocal { showsLocal = shows }
+    }
 
     /// The history loads while its screen can be seen. A sheet covers it on the iPhone, not on the Mac.
     var historyMayLoad: Bool { sceneIsActive && (showsSidebar || sheet == nil) }
@@ -210,6 +231,7 @@ final class FleetModel: ActivityDriver {
         } else {
             machines.append(MachineState(machine: machine))
         }
+        updateLocal()
         activity.restart()
         return true
     }
@@ -223,6 +245,7 @@ final class FleetModel: ActivityDriver {
         machines.removeAll { ids.contains($0.id) }
         path.removeAll { $0.machine.map(ids.contains) ?? false }
         save()
+        updateLocal()
         activity.restart()
     }
 
@@ -289,14 +312,20 @@ final class FleetModel: ActivityDriver {
     }
 
     func startPolling() {
+        updateLocal()
         let client = AgentClient()
         self.client = client
-        pollers = machines.map { state in
+        let localSource = localSource
+        pollers = devices.map { state in
             state.resume()
             return SnapshotPoller { [weak self, weak state] in
                 guard let state, self?.streamed != state.id else { return true } // its stream has newer values
                 do throws(AgentProblem) {
-                    let sample = try await client.snapshot(of: state.machine)
+                    let sample = if state.machine.isLocal, let localSource {
+                        try await localSource.sample(detail: false)
+                    } else {
+                        try await client.snapshot(of: state.machine)
+                    }
                     guard !Task.isCancelled else { return true }
                     state.receive(sample)
                     return true
@@ -317,10 +346,34 @@ final class FleetModel: ActivityDriver {
         client = nil
     }
 
+    private func openLocalStream(_ state: MachineState, interval: Int) {
+        guard let localSource else { return }
+        let stream = SnapshotPoller(interval: .milliseconds(interval)) { [weak state] in
+            guard let state else { return true }
+            do throws(AgentProblem) {
+                let sample = try await localSource.sample(detail: true)
+                guard !Task.isCancelled else { return true }
+                state.receive(sample)
+                return true
+            } catch {
+                guard !Task.isCancelled else { return true }
+                state.fail(error)
+                return false
+            }
+        }
+        localStream = stream
+        streamed = state.id
+        stream.start()
+    }
+
     func openStream(_ id: Machine.ID) {
         guard let state = state(id) else { return }
         state.resume()
         let interval = ProcessInfo.processInfo.isLowPowerModeEnabled ? 2000 : 1000
+        if state.machine.isLocal {
+            openLocalStream(state, interval: interval)
+            return
+        }
         let stream = LiveStream(machine: state.machine, interval: interval) { [weak state] event in
             switch event {
             case .sample(let sample): state?.receive(sample)
@@ -335,6 +388,8 @@ final class FleetModel: ActivityDriver {
     func closeStream() {
         stream?.close()
         stream = nil
+        localStream?.stop()
+        localStream = nil
         streamed = nil
     }
 }

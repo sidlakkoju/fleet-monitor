@@ -8,9 +8,9 @@ struct MenuPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if model.machines.isEmpty {
+            if model.devices.isEmpty {
                 Text(model.vaultNotice ?? "No machines yet").foregroundStyle(Theme.dim)
-            } else if model.machines.count > 8 {
+            } else if model.devices.count > 8 {
                 ScrollView { rows }.frame(height: 480)
             } else {
                 rows
@@ -49,7 +49,7 @@ struct MenuPanel: View {
 
     private var rows: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ForEach(model.machines) { state in
+            ForEach(model.devices) { state in
                 Button {
                     model.path = [.detail(state.id)]
                     open()

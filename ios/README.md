@@ -24,6 +24,7 @@ open FleetMonitor.xcodeproj
 
 - The sidebar shows every machine, so the Mac polls them all and streams the one that is open. `VisibilityReader` stops both when no part of the window can be seen. The menu bar panel polls only while it is open.
 - The Mac app is sandboxed and uses the data protection keychain, which needs a signed build: pick your team in Xcode first.
+- The Mac it runs on needs no agent and no pairing. `LocalMac.swift` and `LocalReadings.c` read it inside the app, with the same calls as the agent, and it is never saved. The sandbox blocks processes, fans, power and most temperatures, so those and the history still need the agent. If the agent on the same Mac is paired, its entry takes the place of the built-in one.
 - There is no camera scanning. Paste the setup code, or open its link.
 
 ## Plain HTTP

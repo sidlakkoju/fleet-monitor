@@ -6,6 +6,9 @@ struct Machine: Codable, Equatable, Identifiable, Sendable {
     var address: MachineAddress
     var token: String
 
+    static let localID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+    var isLocal: Bool { id == Self.localID }
+
     static let maxNameLength = 40
     static let maxTokenLength = 512
 
