@@ -111,7 +111,7 @@ func main() {
 	ln := listen(*port, *loopback)
 	log.Printf("fleet-agent %s listening on %s", version, ln.Addr())
 	srv := &http.Server{
-		Handler:           Handler(NewHub(energyCollector{col, history}), token, pairHandler(store, machineName(), token), history, ai, tokens),
+		Handler:           Handler(NewHub(energyCollector{col, history}), token, pairHandler(store, machineName(), token), shareHandler(store, machineName()), history, ai, tokens),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       30 * time.Second,
 		MaxHeaderBytes:    8 << 10,

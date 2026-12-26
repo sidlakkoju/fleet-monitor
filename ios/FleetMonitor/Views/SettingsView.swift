@@ -48,6 +48,7 @@ struct SettingsView: View {
                 switch route {
                 case .add: MachineForm(machine: nil)
                 case .edit(let id): MachineForm(machine: model.state(id)?.machine)
+                case .share(let id): if let machine = model.state(id)?.machine { ShareView(machine: machine) }
                 case .scan: ScanView()
                 case .paste: PasteView()
                 }

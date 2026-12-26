@@ -6,7 +6,7 @@ rm -f "$HOME/.config/systemd/user/fleet-agent.service" "$HOME/.local/bin/fleet-a
 systemctl --user daemon-reload
 if [[ ${1:-} == --purge ]]; then
   rm -f "$HOME/.config/fleet-monitor/"{token,pairing.json,pairing.lock,ai-usage}
-  rm -rf "$HOME/.local/share/fleet-monitor"
+  rm -rf "$HOME/.local/share/fleet-monitor" "$HOME/.config/fleet-monitor/inbox"
 fi
 echo "fleet-agent removed"
 if [[ -e /etc/udev/rules.d/70-fleet-agent-power.rules ]]; then

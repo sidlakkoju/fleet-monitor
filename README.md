@@ -84,6 +84,10 @@ You need Tailscale on the machine and on your phone, signed in to the same tailn
 
 The agent runs as a systemd user service or a launchd agent, without root. To upgrade, run `git pull` and `./install.sh` again. Your pairing and history are kept.
 
+### Share a machine with another device
+
+Once one device knows a machine, it can pass it on. On the iPhone, hold the machine's card and choose Share; on the Mac, right-click it in the sidebar. Send it to another of your computers, and Fleety there asks before it adds it. That needs the downloaded Mac app on the receiving side. For other devices, make a link and open it there. The agent on the shared machine has to be up to date.
+
 ### Extra steps on some Linux machines
 
 - **No desktop login**, such as a server: run `loginctl enable-linger` once, so the agent starts at boot.
@@ -136,7 +140,7 @@ On a MacBook, we have not checked whether the sensor includes the power that cha
 ## Security
 
 - The agent listens only on the machine's Tailscale address, never on your local network or the internet. The connection is plain HTTP inside Tailscale's encryption.
-- It can only read. It reports the numbers you see in the app and the names of running processes. Nothing can be run or changed through it.
+- It reports the numbers you see in the app and the names of running processes. Nothing can be run through it. A device with the token can also make setup codes for that machine, and leave one for the Fleety app there, which asks before it uses it.
 - Your AI logins never leave the machine, except to the provider they belong to. The app gets only the numbers, the plan's name and a hash that tells accounts apart.
 - Every request needs a token that is unique to the machine. The app keeps it in the iPhone's or Mac's Keychain, or in the Linux wallet.
 - The setup code is not the token. It works once and expires after 10 minutes.

@@ -33,7 +33,8 @@ struct PairConfirmView: View {
                         Text("This address is already saved as \(existing.name). Only its token will be replaced.")
                             .foregroundStyle(Theme.caution)
                     } else {
-                        Text("Add this machine only if you asked for the setup code yourself.")
+                        Text(pairing.isShared ? "Shared from another of your devices. Add this machine only if you shared it yourself."
+                            : "Add this machine only if you asked for the setup code yourself.")
                     }
                 }
                 #if os(iOS)
@@ -63,7 +64,7 @@ struct PairConfirmView: View {
                 #endif
             }
         }
-        .dialog(height: hasFailed ? 340 : 175, isLarge: typeSize.isAccessibilitySize)
+        .dialog(height: hasFailed ? 340 : pairing.isShared ? 195 : 175, isLarge: typeSize.isAccessibilitySize)
         .interactiveDismissDisabled(pairing.phase == .working)
     }
 
@@ -86,7 +87,9 @@ struct PairConfirmView: View {
                     .font(.headline)
                     .foregroundStyle(Theme.critical)
                 Text(problem.text)
-                if problem.needsNewCode {
+                if problem.needsNewCode, pairing.isShared {
+                    Text("Share the machine again from your other device.")
+                } else if problem.needsNewCode {
                     Text("For a new code, run this on the machine:")
                     CommandText()
                 }
@@ -94,7 +97,7 @@ struct PairConfirmView: View {
             .font(.subheadline)
             .padding(.vertical, 4)
             if problem.canTryAgain { tryAgain }
-            if problem.needsNewCode {
+            if problem.needsNewCode, !pairing.isShared {
                 Button("Paste new setup code") { model.sheet = .settings(.paste) }
             }
         }

@@ -6,6 +6,7 @@ struct FleetyMacApp: App {
     @State private var model: FleetModel
     @State private var setup: ComputerSetup?
     @AppStorage(MenuBar.key) private var showsMenuBarItem = true
+    private let inbox = ShareInbox.atLaunch()
 
     init() {
         let model = FleetModel.atLaunch(showsSidebar: true, localSource: LocalMac())
@@ -15,7 +16,7 @@ struct FleetyMacApp: App {
 
     var body: some Scene {
         Window("Fleety", id: MainWindow.id) {
-            MacRootView()
+            MacRootView(inbox: inbox)
                 .environment(model)
                 .environment(setup)
                 .frame(minWidth: 660, minHeight: 420)

@@ -6,6 +6,7 @@ struct DebugLaunch {
     var route: String?
     var section: String?
     var setup: String?
+    var inbox: String?
 
     static let current = DebugLaunch(environment: ProcessInfo.processInfo.environment, arguments: ProcessInfo.processInfo.arguments)
 
@@ -19,6 +20,7 @@ struct DebugLaunch {
         route = value("FLEET_DEBUG_ROUTE")
         section = value("FLEET_DEBUG_SECTION")
         setup = value("FLEET_DEBUG_SETUP")
+        inbox = value("FLEET_DEBUG_INBOX")
     }
 
     private static func parse(_ json: String) -> [Machine] {
@@ -50,6 +52,7 @@ struct DebugLaunch {
         case "paste": model.sheet = .settings(.paste)
         case "scan": model.sheet = .settings(.scan)
         case "edit": if let machine { model.sheet = .settings(.edit(machine.id)) }
+        case "share": if let machine { model.sheet = .settings(.share(machine.id)) }
         case "link": if let url = URL(string: target) { model.open(url) }
         default: break
         }

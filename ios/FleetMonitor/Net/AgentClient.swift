@@ -1,7 +1,7 @@
 import Foundation
 
 final class AgentClient: Sendable {
-    private let session: URLSession
+    let session: URLSession
 
     init() {
         let config = URLSessionConfiguration.ephemeral

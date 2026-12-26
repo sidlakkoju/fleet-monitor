@@ -19,11 +19,11 @@ const (
 	pongTimeout = 4 * time.Second // pingEvery + pongTimeout
 )
 
-// Handler serves the read-only API. Every route needs the bearer token except
-// pair, which trades a one-time setup code for it.
-func Handler(h *Hub, token string, pair, history, ai, tokens http.Handler) http.Handler {
+func Handler(h *Hub, token string, pair, share, history, ai, tokens http.Handler) http.Handler {
 	mux := api(h, history, ai, tokens)
 	mux.HandleFunc("GET /v1/stream", h.stream)
+	mux.Handle("POST /v1/pair-code", share)
+	mux.Handle("POST /v1/offers", share)
 
 	want := sha256.Sum256([]byte("Bearer " + token))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
