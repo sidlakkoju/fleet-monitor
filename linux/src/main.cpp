@@ -14,8 +14,11 @@
 #include <KColorSchemeManager>
 #include <KDBusService>
 #include <KWindowSystem>
+#include <QAbstractItemModel>
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QFile>
+#include <QFileInfo>
 #include <QIcon>
 #include <QPointer>
 #include <QQmlApplicationEngine>
@@ -36,6 +39,13 @@ QString linkIn(const QStringList &arguments)
     return {};
 }
 
+QString bundledShare()
+{
+    const QString share = QFileInfo(QFileInfo("/proc/self/exe").canonicalPath() + "/../share").canonicalFilePath();
+    return QFileInfo::exists(share + "/icons/breeze-dark/index.theme") && QFileInfo::exists(share + "/color-schemes") && !share.startsWith("/usr/")
+        ? share : QString();
+}
+
 void raise(QWindow *window)
 {
     window->show();
@@ -51,7 +61,15 @@ int main(int argc, char **argv)
     adoptDesktopSession();
     if (!qEnvironmentVariableIsSet("QT_QUICK_CONTROLS_STYLE"))
         QQuickStyle::setStyle("org.kde.desktop");
+    const QString share = bundledShare();
+    if (!share.isEmpty()) {
+        const QByteArray usual = qEnvironmentVariableIsEmpty("XDG_DATA_DIRS") ? QByteArray("/usr/local/share:/usr/share") : qgetenv("XDG_DATA_DIRS");
+        qputenv("XDG_DATA_DIRS", usual + ':' + QFile::encodeName(share));
+        QApplication::setStyle("breeze");
+    }
     QApplication app(argc, argv);
+    if (!share.isEmpty())
+        QIcon::setThemeName("breeze-dark");
     app.setApplicationName("fleety");
     app.setApplicationDisplayName("Fleety");
     app.setOrganizationName("fleety");
@@ -82,7 +100,7 @@ int main(int argc, char **argv)
 
     auto *schemes = KColorSchemeManager::instance();
     schemes->setAutosaveChanges(false);
-    schemes->activateSchemeId("BreezeDark");
+    schemes->activateScheme(schemes->indexForSchemeId("BreezeDark"));
 
     AppSettings settings;
     Vault *vault = nullptr;

@@ -8,7 +8,7 @@ Box {
     property var machine
     property int total
     property bool showsAll: false
-    readonly property int short: 20
+    readonly property int shortCount: 20
     readonly property var rows: { machine.revision; return machine.processes(filter.text) }
 
     title: "proc"
@@ -72,7 +72,7 @@ Box {
         spacing: 7
 
         Repeater {
-            model: box.showsAll ? box.rows.length : Math.min(box.rows.length, box.short)
+            model: box.showsAll ? box.rows.length : Math.min(box.rows.length, box.shortCount)
 
             Item {
                 readonly property var process: box.rows[index] ?? { pid: 0, name: "", user: "", cpu: 0, mem: 0 }
@@ -98,7 +98,7 @@ Box {
         }
     }
     LinkText {
-        visible: box.rows.length > box.short
+        visible: box.rows.length > box.shortCount
         width: parent.width
         text: box.showsAll ? "Show fewer" : "Show all " + box.rows.length
         onClicked: box.showsAll = !box.showsAll

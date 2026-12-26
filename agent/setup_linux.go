@@ -139,8 +139,10 @@ func (s *setup) grantAccess() error {
 	}
 	_, err = s.run("pkexec", "/bin/sh", "-c", accessScript, "fleety-access", group.Name, fmt.Sprint(s.port))
 	var exit *exec.ExitError
-	if errors.As(err, &exit) && (exit.ExitCode() == 126 || exit.ExitCode() == 127) {
+	if errors.As(err, &exit) && exit.ExitCode() == 126 {
 		return errCancelled
+	} else if errors.As(err, &exit) && exit.ExitCode() == 127 {
+		return errors.New("this needs an administrator password, and none was accepted")
 	} else if err != nil {
 		return fmt.Errorf("the access could not be set up: %w", err)
 	}

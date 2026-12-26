@@ -15,7 +15,7 @@ The Mac and Linux downloads bring the agent with them. Nobody needs a terminal.
 A dialog titled **Set up this computer** opens by itself the first time, unless an agent already runs here. It is also in the settings, under **This computer**. It has two switches, both off at first:
 
 - **Background monitoring**: `Keeps the energy history and lets your other devices see this computer.`
-- **AI usage**: `Shows what is left of your Claude, Codex and Grok plans.` Below it, the tools it found: `Found Claude, Codex`, or `No Claude Code, Codex or Grok Build login found`. Turning this on turns background monitoring on too, because the agent does the reading.
+- **AI usage**: `Shows what is left of your Claude, Codex and Grok plans.` Below it, the tools it found: `Found Claude, Codex`, or `No Claude Code, Codex or Grok Build login found`. Turning this on turns background monitoring on too, because the agent does the reading. Turning background monitoring off turns this off too.
 
 A switch acts at once and shows a spinner until it is done. It shows what is really running, so a failed change flips it back and says why below it.
 
@@ -23,6 +23,7 @@ Steps that need the person appear below the switches, one row each, only while t
 
 | When | Row | Button |
 |---|---|---|
+| The AppImage is not in the menu (Linux) | `Add Fleety to your applications menu.` | **Add** |
 | Tailscale is missing | `Install Tailscale to reach this computer from your other devices.` | **Get Tailscale** |
 | Tailscale is not connected | `Connect Tailscale to reach this computer from your other devices.` | **Open Tailscale** (Mac), none on Linux |
 | macOS wants approval | `Allow Fleety in the background: turn on Fleety in Login Items.` | **Open System Settings** |

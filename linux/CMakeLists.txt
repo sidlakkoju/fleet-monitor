@@ -32,7 +32,7 @@ qt_add_library(fleetycore STATIC
   src/processorder.cpp src/processorder.h src/sample.cpp src/sample.h src/settings.h src/setup.cpp src/setup.h src/source.h
   src/timeseries.cpp src/timeseries.h src/tokenusage.cpp src/tokenusage.h src/units.cpp src/units.h src/vault.cpp src/vault.h)
 target_include_directories(fleetycore PUBLIC src ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(fleetycore PUBLIC Qt6::Core Qt6::Gui Qt6::Network Qt6::Quick Qt6::WebSockets PRIVATE qt6keychain)
+target_link_libraries(fleetycore PUBLIC Qt6::Core Qt6::Gui Qt6::Network Qt6::Quick Qt6::WebSockets PRIVATE Qt6::DBus qt6keychain)
 target_compile_options(fleetycore PUBLIC -Wall -Wextra)
 if(FLEETY_DEBUG OR BUILD_TESTING)
   target_compile_definitions(fleetycore PUBLIC FLEETY_DEBUG)

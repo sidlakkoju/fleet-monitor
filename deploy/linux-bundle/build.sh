@@ -23,7 +23,7 @@ for plugin in platforms/libqwayland-generic.so platforms/libqwayland-egl.so plat
   mkdir -p "$root/plugins/$(dirname "$plugin")"
   cp -rL "$qt/plugins/$plugin" "$root/plugins/$(dirname "$plugin")/"
 done
-for module in QtQml QtQuick QtCore org/kde/desktop org/kde/kirigami org/kde/qqc2desktopstyle; do
+for module in QML QtQml QtQuick QtCore org/kde/desktop org/kde/kirigami org/kde/qqc2desktopstyle org/kde/sonnet; do
   [[ -e $qt/qml/$module ]] || continue
   mkdir -p "$root/qml/$(dirname "$module")"
   cp -rL "$qt/qml/$module" "$root/qml/$(dirname "$module")/"
@@ -31,11 +31,23 @@ done
 rm -rf "$root"/qml/QtQuick/{Controls/{Imagine,Material,Universal,FluentWinUI3,designer},VirtualKeyboard,Scene2D,Scene3D,Pdf,Timeline}
 printf '[Paths]\nPrefix = ..\nPlugins = plugins\nQmlImports = qml\n' >"$root/bin/qt.conf"
 
+missing=$(grep -rhoE '^import +[A-Za-z][A-Za-z0-9.]+' --include=*.qml "$root/qml" "$src/linux/qml" | awk '{print $2}' | sort -u |
+  grep -vE '^(Fleety.*|Qt\.labs\.folderlistmodel|QtQuick\.Controls\.(Imagine|Material|Universal|FluentWinUI3).*)$' |
+  while read -r module; do [[ -d $root/qml/${module//.//} ]] || echo "$module"; done)
+[[ -z $missing ]] || { echo "Missing QML modules: $missing" >&2; exit 1; }
+
 mkdir -p "$root/share/icons" "$root/share/color-schemes"
-cp -r /usr/share/icons/breeze-dark "$root/share/icons/"
-rm -rf "$root"/share/icons/breeze-dark/{animations,applets,emblems,emotes,mimetypes,places,preferences,apps}
+names=$(cd "$src/linux" && grep -rohE '"[a-z][a-z0-9]*(-[a-z0-9]+)+"|"window"' qml src | tr -d '"' | sort -u)
+(
+  cd /usr/share/icons/breeze-dark
+  install -Dm644 index.theme "$root/share/icons/breeze-dark/index.theme"
+  for name in $names window-close window-close-symbolic dialog-ok dialog-cancel dialog-close edit-clear edit-copy edit-cut edit-undo edit-redo edit-select-all go-down go-up go-next go-previous arrow-down arrow-up arrow-left arrow-right; do
+    find . -name "$name.svg" -exec sh -c 'for f; do install -Dm644 "$f" "$0/$f"; done' "$root/share/icons/breeze-dark" {} +
+  done
+)
 cp /usr/share/color-schemes/BreezeDark.colors "$root/share/color-schemes/"
 
+cp -L /usr/lib/x86_64-linux-gnu/libsecret-1.so.0 "$root/lib/"
 mapfile -t system <"$here/system-libraries"
 declare -A skip
 for name in "${system[@]}"; do skip[$name]=1; done
