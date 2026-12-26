@@ -2,7 +2,7 @@
 # Build the Mac app for direct download from a commit: Fleety with the agent
 # inside, signed with Developer ID, in build/Fleety-macOS.dmg.
 #
-# usage: release-mac.sh <commit> [--skip-notarize]
+# usage: release-mac.sh <commit> <version, such as 0.2.1> [--skip-notarize]
 #
 # Needs xcodegen, Go and a "Developer ID Application" certificate with its key in
 # the keychain. It builds in the temporary folder, which macOS clears by itself.
@@ -11,10 +11,11 @@
 #   NOTARY_PROFILE    notarytool keychain profile (default: fleety-notary)
 set -euo pipefail
 umask 022
-usage() { echo "usage: $0 <commit> [--skip-notarize]" >&2; exit 2 }
-[[ $# -ge 1 && $1 != -* ]] || usage
+usage() { echo "usage: ${ZSH_ARGZERO:t} <commit> <version, such as 0.2.1> [--skip-notarize]" >&2; exit 2 }
+[[ $# -ge 2 && $1 != -* && $2 =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || usage
+version=$2
 notarize=1
-for option in "${@:2}"; do
+for option in "${@:3}"; do
   case $option in
     --skip-notarize) notarize= ;;
     *) usage ;;
@@ -41,12 +42,11 @@ identity=${${=certificates[1]}[2]}
 
 work=$(mktemp -d)
 git archive "$commit" ios agent | tar -xf - -C "$work"
-version=$(git describe --always "$commit")
 cd "$work/ios"
 xcodegen generate -q
 xcodebuild -project FleetMonitor.xcodeproj -scheme FleetMonitorDirect -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath "$work/dd" -archivePath "$work/Fleety.xcarchive" \
-  CODE_SIGNING_ALLOWED=NO FLEET_AGENT_VERSION="$version" -quiet archive
+  CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$version" FLEET_AGENT_VERSION="$version" -quiet archive
 stage="$work/dmg"
 app="$stage/Fleety.app"
 mkdir "$stage"
@@ -88,5 +88,5 @@ if [[ -n $notarize ]]; then
 fi
 mkdir -p "$root/build"
 mv -f "$dmg" "$root/build/Fleety-macOS.dmg"
-echo "Built Fleety $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist") ($version, $(lipo -archs "$app/Contents/MacOS/fleet-agent")) in build/Fleety-macOS.dmg"
+echo "Built Fleety $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist") (${commit[1,7]}, $(lipo -archs "$app/Contents/MacOS/fleet-agent")) in build/Fleety-macOS.dmg"
 [[ -n $notarize ]] || echo "Not notarized: macOS will refuse it on other Macs."

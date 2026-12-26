@@ -24,7 +24,7 @@ The data in these screenshots is made up.
 
 There is also a native Mac app, for macOS 15 or later: the same live view and energy, with your machines in a sidebar and their CPU and memory in the menu bar. The Mac it runs on shows up by itself.
 
-Download `Fleety-macOS.dmg` from the [latest release](https://github.com/sidlakkoju/fleet-monitor/releases/latest), open it and drag Fleety to Applications. The agent is inside the app, so there is nothing else to install. A dialog offers **Background monitoring**, which records the energy history and lets your iPhone see this Mac, and **AI usage**. It leads you through anything macOS or Tailscale needs, and shows a code to scan with the iPhone. You find it again in the settings, under Devices. The link starts working with the first release.
+Download `Fleety-macOS.dmg` from the [latest release](https://github.com/sidlakkoju/fleet-monitor/releases/latest), open it and drag Fleety to Applications. The agent is inside the app, so there is nothing else to install. A dialog offers **Background monitoring**, which records the energy history and lets your iPhone see this Mac, and **AI usage**. It leads you through anything macOS or Tailscale needs, and shows a code to scan with the iPhone. You find it again in the settings, under Devices.
 
 To add other machines: the Mac app has no camera scanning, so copy the `fleety://` link from step 2 below and choose File > Paste Setup Code, or just open the link.
 
