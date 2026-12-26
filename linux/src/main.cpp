@@ -5,6 +5,7 @@
 #include "localagent.h"
 #include "palette.h"
 #include "session.h"
+#include "setup.h"
 #include "tray.h"
 #include "units.h"
 #include "version.h"
@@ -13,8 +14,11 @@
 #include <KColorSchemeManager>
 #include <KDBusService>
 #include <KWindowSystem>
+#include <QAbstractItemModel>
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QFile>
+#include <QFileInfo>
 #include <QIcon>
 #include <QPointer>
 #include <QQmlApplicationEngine>
@@ -35,6 +39,13 @@ QString linkIn(const QStringList &arguments)
     return {};
 }
 
+QString bundledShare()
+{
+    const QString share = QFileInfo(QFileInfo("/proc/self/exe").canonicalPath() + "/../share").canonicalFilePath();
+    return QFileInfo::exists(share + "/icons/breeze-dark/index.theme") && QFileInfo::exists(share + "/color-schemes") && !share.startsWith("/usr/")
+        ? share : QString();
+}
+
 void raise(QWindow *window)
 {
     window->show();
@@ -50,7 +61,15 @@ int main(int argc, char **argv)
     adoptDesktopSession();
     if (!qEnvironmentVariableIsSet("QT_QUICK_CONTROLS_STYLE"))
         QQuickStyle::setStyle("org.kde.desktop");
+    const QString share = bundledShare();
+    if (!share.isEmpty()) {
+        const QByteArray usual = qEnvironmentVariableIsEmpty("XDG_DATA_DIRS") ? QByteArray("/usr/local/share:/usr/share") : qgetenv("XDG_DATA_DIRS");
+        qputenv("XDG_DATA_DIRS", usual + ':' + QFile::encodeName(share));
+        QApplication::setStyle("breeze");
+    }
     QApplication app(argc, argv);
+    if (!share.isEmpty())
+        QIcon::setThemeName("breeze-dark");
     app.setApplicationName("fleety");
     app.setApplicationDisplayName("Fleety");
     app.setOrganizationName("fleety");
@@ -81,7 +100,7 @@ int main(int argc, char **argv)
 
     auto *schemes = KColorSchemeManager::instance();
     schemes->setAutosaveChanges(false);
-    schemes->activateSchemeId("BreezeDark");
+    schemes->activateScheme(schemes->indexForSchemeId("BreezeDark"));
 
     AppSettings settings;
     Vault *vault = nullptr;
@@ -100,11 +119,13 @@ int main(int argc, char **argv)
     FleetModel model(vault, &settings, &remote, localSource, LocalAgent::machine(), LocalAgent::hosts());
     model.setHosts(&LocalAgent::hosts);
     model.load();
+    Setup setup(LocalAgent::findProgram(), &settings);
 
     Units units;
     Palette palette;
     qmlRegisterSingletonInstance("Fleety.Core", 1, 0, "Fleet", &model);
     qmlRegisterSingletonInstance("Fleety.Core", 1, 0, "Settings", &settings);
+    qmlRegisterSingletonInstance("Fleety.Core", 1, 0, "Setup", &setup);
     qmlRegisterSingletonInstance("Fleety.Core", 1, 0, "Units", &units);
     qmlRegisterSingletonInstance("Fleety.Core", 1, 0, "Colors", &palette);
     qmlRegisterUncreatableType<MachineState>("Fleety.Core", 1, 0, "MachineState", {});
@@ -152,9 +173,20 @@ int main(int argc, char **argv)
                 model.openLink(urls.first().toString(QUrl::FullyEncoded));
         });
 
+        QObject::connect(&setup, &Setup::wanted, &model, [&model] {
+            if (model.sheet().isEmpty())
+                model.showSheet("setup");
+        });
+        QObject::connect(&setup, &Setup::finished, &model, [&model](const QString &action) {
+            if (action.startsWith("ai-") || action.startsWith("monitoring-"))
+                model.reload();
+        });
+
         window->show();
         if (!firstLink.isEmpty())
             model.openLink(firstLink);
+        if (localSource)
+            setup.start();
 #ifdef FLEETY_DEBUG
         QObject::connect(window, SIGNAL(panelWanted()), &tray, SLOT(showPanel()));
         Debug::apply(&model, &engine);

@@ -25,14 +25,14 @@ qt_standard_project_setup(REQUIRES 6.5)
 file(CONFIGURE OUTPUT version.h CONTENT "#pragma once\n#define FLEETY_VERSION \"@FLEETY_VERSION@\"\n" @ONLY)
 
 qt_add_library(fleetycore STATIC
-  src/agentclient.cpp src/agentclient.h src/agentproblem.cpp src/agentproblem.h src/aiusage.cpp src/aiusage.h
+  src/agentclient.cpp src/agentclient.h src/agentproblem.cpp src/agentproblem.h src/appimage.cpp src/appimage.h src/aiusage.cpp src/aiusage.h
   src/dates.cpp src/dates.h src/fleetmodel.cpp src/fleetmodel.h src/historystore.cpp src/historystore.h
   src/items.cpp src/items.h src/links.cpp src/links.h src/localagent.cpp src/localagent.h src/machine.cpp src/machine.h
   src/machinestate.cpp src/machinestate.h src/pairing.cpp src/pairing.h src/palette.cpp src/palette.h src/poller.h
-  src/processorder.cpp src/processorder.h src/sample.cpp src/sample.h src/settings.h src/source.h
+  src/processorder.cpp src/processorder.h src/sample.cpp src/sample.h src/settings.h src/setup.cpp src/setup.h src/source.h
   src/timeseries.cpp src/timeseries.h src/tokenusage.cpp src/tokenusage.h src/units.cpp src/units.h src/vault.cpp src/vault.h)
 target_include_directories(fleetycore PUBLIC src ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(fleetycore PUBLIC Qt6::Core Qt6::Gui Qt6::Network Qt6::Quick Qt6::WebSockets PRIVATE qt6keychain)
+target_link_libraries(fleetycore PUBLIC Qt6::Core Qt6::Gui Qt6::Network Qt6::Quick Qt6::WebSockets PRIVATE Qt6::DBus qt6keychain)
 target_compile_options(fleetycore PUBLIC -Wall -Wextra)
 if(FLEETY_DEBUG OR BUILD_TESTING)
   target_compile_definitions(fleetycore PUBLIC FLEETY_DEBUG)

@@ -18,7 +18,7 @@ ApplicationWindow {
 
     title: "Settings"
     width: 500
-    height: 380
+    height: 430
     minimumWidth: 420
     minimumHeight: 320
     color: Kirigami.Theme.backgroundColor
@@ -66,6 +66,11 @@ ApplicationWindow {
                 color: isWrong ? Theme.critical : Theme.dim
                 text: isWrong ? "Enter a number from 0 to 100." : "Used for the costs under Energy. Empty means $" + Units.price(Settings.usualPrice) + "."
             }
+            Kirigami.Separator { Layout.fillWidth: true; Layout.topMargin: 6; Layout.bottomMargin: 6 }
+            RowLayout {
+                Prose { text: "This computer"; color: Theme.text; Layout.fillWidth: true }
+                Button { text: "Set Up…"; onClicked: window.editWanted("setup", "") }
+            }
             Item { Layout.fillHeight: true }
         }
 
@@ -103,7 +108,7 @@ ApplicationWindow {
                 Button { text: "Paste Setup Code…"; icon.name: "edit-paste"; onClicked: window.editWanted("paste", "") }
                 Button { text: "Add by Hand…"; icon.name: "document-edit"; onClicked: window.editWanted("add", "") }
             }
-            Prose { Layout.fillWidth: true; text: "This computer needs no setup. Addresses and tokens of other machines stay in its wallet." }
+            Prose { Layout.fillWidth: true; text: "Addresses and tokens of other machines stay in the wallet of this computer." }
         }
     }
 }

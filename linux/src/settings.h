@@ -32,6 +32,7 @@ public:
     bool powerShowsShares() const { return m_store.value("powerShowsShares", false).toBool(); }
     QString loadRange() const { return choice("loadRange", {"day", "week", "month", "year"}, "day"); }
     QString aiRange() const { return choice("aiUsageRange", {"day", "week", "month"}, "week"); }
+    bool hasSeenSetup() const { return m_store.value("hasSeenSetup", false).toBool(); }
     bool showsTray() const { return m_store.value("showsTray", true).toBool(); }
 
     void setPrice(double price) { set("electricityPrice", price); }
@@ -40,6 +41,7 @@ public:
     void setPowerShowsShares(bool shows) { set("powerShowsShares", shows); }
     void setLoadRange(const QString &range) { set("loadRange", range); }
     void setAIRange(const QString &range) { set("aiUsageRange", range); }
+    void setHasSeenSetup(bool seen) { set("hasSeenSetup", seen); }
     void setShowsTray(bool shows) { set("showsTray", shows); }
 
     Q_INVOKABLE QVariant window(const QString &key, const QVariant &usual) const { return m_store.value("window/" + key, usual); }

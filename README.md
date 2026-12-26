@@ -38,17 +38,28 @@ There is a native Linux app too, made with Qt for KDE Plasma 6. It shows the sam
 
 <img src="docs/screenshots/linux.png" width="92%" alt="The Linux app with two machines in the sidebar and the live view of one">
 
-Install it from a clone of this repository, without root:
+Download it from the [latest release](https://github.com/sidlakkoju/fleet-monitor/releases/latest). Everything it needs is inside, the agent too:
+
+| | |
+|---|---|
+| Ubuntu 26.04, Debian 13 or later | `Fleety-x86_64.deb` |
+| Fedora 42 or later | `Fleety-x86_64.rpm` |
+| Arch, CachyOS, Manjaro | `Fleety-x86_64.pkg.tar.zst` |
+| Others with glibc 2.41 or later | `Fleety-x86_64.AppImage` |
+
+The first time, it offers to set up this computer: a switch for background monitoring, which records the energy history and lets your other devices see it, and one for AI usage. No terminal needed. Turn both switches off before you remove the app, or the agent keeps running. The packages are not signed, so your software centre may say that the source is unknown.
+
+You can also build it from a clone of this repository, without root:
 
 ```bash
 deploy/install-linux-app.sh
 ```
 
-[linux/README.md](linux/README.md) lists the packages it needs. To add another machine, get its `fleety://` link as in step 2 below, then open the link, choose Add device > Paste Setup Code, or run `fleety 'fleety://pair?…'`. The app asks before it adds anything. Energy history and AI plan limits are recorded by the agent, so install that on the computer as well.
+[linux/README.md](linux/README.md) lists the packages that needs. To add another machine, get its `fleety://` link as in step 2 below, then open the link, choose Add device > Paste Setup Code, or run `fleety 'fleety://pair?…'`. The app asks before it adds anything. Energy history and AI plan limits are recorded by the agent, which the switches in the settings under **This computer** turn on.
 
 ## Set up a machine
 
-This is for Linux servers, and for Macs without the downloaded app.
+On a computer with the Linux app or the downloaded Mac app, use its **Set up this computer** dialog instead. These steps are for servers and other machines without the app.
 
 You need Tailscale on the machine and on your phone, signed in to the same tailnet, and [Go](https://go.dev/dl/) 1.21 or later and Git on the machine. A Mac also needs the Command Line Tools (`xcode-select --install`).
 
