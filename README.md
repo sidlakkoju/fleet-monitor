@@ -4,6 +4,8 @@ Fleety shows what your computers are doing, on your iPhone. It looks a lot like 
 
 It works with Linux machines and Macs (tested on Apple silicon), over [Tailscale](https://tailscale.com). There is no account and no server in between.
 
+[See Fleety in action on its website](https://sidlakkoju.github.io/fleety/).
+
 <p>
   <img src="docs/screenshots/devices.png" width="30%" alt="List of two machines with CPU, memory, disk and network">
   <img src="docs/screenshots/detail.png" width="30%" alt="Live CPU cores and GPU of one machine">
@@ -18,7 +20,7 @@ The data in these screenshots is made up.
 
 ## Get the app
 
-[Join the TestFlight beta](https://testflight.apple.com/join/97t2N8fF). The link starts working once Apple has approved the beta. You need an iPhone with iOS 18 or later. You can also [build it yourself](#build-the-app).
+[Join the TestFlight beta](https://testflight.apple.com/join/97t2N8fF). You need an iPhone with iOS 18 or later. You can also [build it yourself](#build-the-app).
 
 ### Mac app
 
